@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Carona Motorista",
+    "slug": "carona-motorista",
+    "version": "0.1.0",
+    "scheme": "carona-motorista",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "br.com.carona.motorista",
+      "supportsTablet": true,
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "br.com.carona.motorista",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#0A191D" }
+    },
+    "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png" },
+    "plugins": [
+      ["expo-router", { "asyncRoutes": { "web": false } }],
+      ["expo-splash-screen", { "backgroundColor": "#0A191D", "image": "./assets/splash.png", "imageWidth": 140 }],
+      ["expo-location", { "locationWhenInUsePermission": "Usamos sua localização para enviar corridas próximas e mostrar sua chegada ao passageiro.", "isAndroidBackgroundLocationEnabled": false }],
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-font",
+      "expo-image",
+      ["expo-image-picker", { "photosPermission": "Escolha fotos dos seus documentos para o cadastro.", "cameraPermission": "Fotografe seus documentos para o cadastro.", "microphonePermission": false }]
+    ]
+  }
+}

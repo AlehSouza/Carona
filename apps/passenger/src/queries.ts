@@ -1,0 +1,69 @@
+import type { CouponView, Page, PaymentMethodView, PlaceView, QuoteView, RideView } from '@carona/shared';
+import { api, keys, useSocketEvent } from '@carona/mobile';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { useBooking } from './booking';
+
+const isOver = (r: RideView) => r.status === 'COMPLETED' || r.status === 'CANCELLED' || r.status === 'NO_DRIVERS';
+
+/** Corrida em andamento: o socket atualiza na hora e a consulta periódica cobre eventos perdidos. */
+export function useActiveRide() {
+  const client = useQueryClient();
+  const setBooking = useBooking((s) => s.set);
+  const query = useQuery({
+    queryKey: keys.activeRide, queryFn: () => api<{ ride: RideView | null }>('GET', '/rides/active').then((r) => r.ride), refetchInterval: (q) => (q.state.data ? 12_000 : 45_000),
+  });
+  const ride = query.data ?? null;
+  const last = useRef<string | null>(null);
+
+  useSocketEvent('ride:updated', (r) => {
+    client.setQueryData(keys.ride(r.id), r);
+    if (isOver(r)) {
+      // Atualizações tardias de uma corrida antiga (como nova tentativa de pagamento) não abrem o recibo.
+      if (last.current !== r.id) return;
+      last.current = null;
+      client.setQueryData(keys.activeRide, null);
+      setBooking({ finished: r });
+      void client.invalidateQueries({ queryKey: keys.rides });
+    } else client.setQueryData(keys.activeRide, r);
+  });
+  useSocketEvent('ride:tracking', ({ rideId, tracking }) => {
+    client.setQueryData<RideView | null>(keys.activeRide, (r) => (r?.id === rideId ? { ...r, tracking } : r));
+  });
+
+  useEffect(() => {
+    if (ride) { last.current = ride.id; return; }
+    const id = last.current;
+    if (!id || query.isFetching) return;
+    // A corrida terminou enquanto o app estava sem conexão: busca o desfecho.
+    last.current = null;
+    api<RideView>('GET', `/rides/${id}`).then((r) => { if (isOver(r)) setBooking({ finished: r }); }, () => undefined);
+  }, [ride, query.isFetching, setBooking]);
+  return { ride, isPending: query.isPending, error: query.error, refetch: query.refetch };
+}
+
+export const usePaymentMethods = () => useQuery({ queryKey: keys.paymentMethods, queryFn: () => api<PaymentMethodView[]>('GET', '/payment-methods') });
+export const useCoupons = () => useQuery({ queryKey: keys.coupons, queryFn: () => api<CouponView[]>('GET', '/coupons') });
+export const useQuote = (origin: PlaceView | null, destination: PlaceView | null) => useQuery({
+  queryKey: ['quote', origin, destination], enabled: origin !== null && destination !== null, queryFn: () => api<QuoteView>('POST', '/rides/quote', { body: { origin, destination } }),
+  // O preço vale 10 minutos na API; renova antes disso.
+  staleTime: 4 * 60_000, refetchInterval: 4 * 60_000, gcTime: 0,
+});
+export const usePlaceSearch = (q: string, near: { lat: number; lng: number } | null) => useQuery({
+  queryKey: ['places', q, near && [near.lat.toFixed(1), near.lng.toFixed(1)]], enabled: q.length >= 3, staleTime: Infinity, retry: false, placeholderData: keepPreviousData,
+  queryFn: () => api<PlaceView[]>('GET', `/geo/search?${new URLSearchParams({ q, ...(near && { lat: String(near.lat), lng: String(near.lng) }) }).toString()}`),
+});
+export const useNearbyDrivers = (p: { lat: number; lng: number } | null, enabled: boolean) => useQuery({
+  queryKey: ['nearby', p && [p.lat.toFixed(3), p.lng.toFixed(3)]], enabled: enabled && p !== null, refetchInterval: 8000,
+  queryFn: () => api<{ lat: number; lng: number; heading: number | null; type: 'CAR' | 'MOTO' }[]>('GET', `/drivers/nearby?lat=${p!.lat}&lng=${p!.lng}`),
+});
+/** Destinos recentes, sem repetir. */
+export const useRecentPlaces = () => useQuery({
+  queryKey: [...keys.rides, 'recent'],
+  queryFn: async () => {
+    const { items } = await api<Page<RideView>>('GET', '/rides?pageSize=30');
+    const seen = new Set<string>();
+    return items.map((r) => r.destination).filter((p) => !seen.has(p.label) && seen.add(p.label)).slice(0, 5);
+  },
+});
+export const reversePlace = (p: { lat: number; lng: number }) => api<PlaceView>('GET', `/geo/reverse?lat=${p.lat}&lng=${p.lng}`);

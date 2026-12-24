@@ -95,7 +95,7 @@ export class AdminModule {}
     BullModule.registerQueue({ name: MAINTENANCE_QUEUE }),
     CommonModule, PlatformModule, AccountsModule, DriversModule, PaymentsModule, RidesModule, SupportModule, AdminModule,
   ],
-  controllers: [SystemController, MediaController],
+  controllers: [SystemController, MediaController, GeoController],
   providers: [
     MaintenanceProcessor,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

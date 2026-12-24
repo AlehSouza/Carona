@@ -1,0 +1,129 @@
+import { maplibreCss, maplibreJs } from './map-assets.generated';
+
+/**
+ * Página do mapa, a mesma no iOS, no Android e no navegador. Conversa com o app por postMessage:
+ * recebe a cena inteira a cada mudança e devolve toques e movimentos.
+ */
+const script = `
+(function () {
+  var map, scene = {}, markers = {}, lastCamera = null, programmatic = false, blank = false;
+  function send(message) {
+    var data = JSON.stringify(message);
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(data);
+    else window.parent.postMessage({ caronaMap: data }, '*');
+  }
+  var BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#DFE8E8' } }] };
+  function mapboxStyle(cfg, dark) {
+    var id = dark ? 'dark-v11' : 'light-v11';
+    return { version: 8, sources: { base: { type: 'raster', tileSize: 512, tiles: ['https://api.mapbox.com/styles/v1/mapbox/' + id + '/tiles/512/{z}/{x}/{y}@2x?access_token=' + encodeURIComponent(cfg.mapboxToken)], attribution: '© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' } }, layers: [{ id: 'base', type: 'raster', source: 'base' }] };
+  }
+  function blankStyle(dark) { var s = JSON.parse(JSON.stringify(BLANK)); if (dark) s.layers[0].paint['background-color'] = '#13282D'; return s; }
+  function loadStyle(cfg, dark) {
+    if (cfg.styleUrl === null && cfg.provider === 'mapbox') return Promise.resolve(mapboxStyle(cfg, dark));
+    var url = cfg.styleUrl ? cfg.styleUrl.replace('{theme}', dark ? 'dark' : 'light') : 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron');
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch(function () { blank = true; send({ type: 'offline' }); return blankStyle(dark); });
+  }
+  var EMPTY = { type: 'FeatureCollection', features: [] };
+  function init(cfg) {
+    loadStyle(cfg, cfg.dark).then(function (style) {
+      map = new maplibregl.Map({ container: 'map', style: style, center: [cfg.center.lng, cfg.center.lat], zoom: 14.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxZoom: 19, minZoom: 3 });
+      map.touchZoomRotate.disableRotation();
+      map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-right');
+      map.on('load', function () {
+        var hue = cfg.dark ? '#FF7A5C' : '#F2573A';
+        map.addSource('route', { type: 'geojson', data: EMPTY });
+        map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cfg.dark ? '#0A191D' : '#FFFFFF', 'line-width': 9 } });
+        map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': hue, 'line-width': 5 } });
+        send({ type: 'ready', blank: blank });
+        draw();
+      });
+      map.on('click', function (e) { send({ type: 'press', lat: e.lngLat.lat, lng: e.lngLat.lng }); });
+      map.on('movestart', function (e) { if (e.originalEvent) send({ type: 'dragstart' }); });
+      map.on('moveend', function () {
+        if (programmatic) { programmatic = false; if (!scene.reportCenter) return; }
+        var pad = scene.padding || {}; var s = map.getContainer();
+        var x = ((pad.left || 0) + s.clientWidth - (pad.right || 0)) / 2, y = ((pad.top || 0) + s.clientHeight - (pad.bottom || 0)) / 2;
+        var c = map.unproject([x, y]);
+        send({ type: 'move', lat: c.lat, lng: c.lng });
+      });
+      map.on('error', function () {});
+    }).catch(function (e) { send({ type: 'error', message: String(e && e.message) }); });
+  }
+  var CAR = '<svg viewBox="0 0 24 44" width="22" height="40"><rect x="1.5" y="1.5" width="21" height="41" rx="8" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="2"/><path d="M5 13q7-4 14 0l-1.5 6h-11z" fill="VAR_EDGE" opacity=".9"/><path d="M6.5 32h11l1 5q-6.5 2-13 0z" fill="VAR_EDGE" opacity=".65"/></svg>';
+  var MOTO = '<svg viewBox="0 0 20 40" width="18" height="36"><rect x="7" y="1.5" width="6" height="11" rx="3" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="1.5"/><rect x="7" y="27" width="6" height="11" rx="3" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="1.5"/><path d="M2.5 13h15" stroke="VAR_FILL" stroke-width="3" stroke-linecap="round"/><ellipse cx="10" cy="20" rx="5.5" ry="8" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="1.5"/></svg>';
+  function vehicle(svg, dark) { return svg.replace(/VAR_FILL/g, dark ? '#4BD6C1' : '#0B5560').replace(/VAR_EDGE/g, dark ? '#04211F' : '#FFFFFF'); }
+  function element(m) {
+    var el = document.createElement('div'); el.className = 'mk mk-' + m.kind;
+    if (m.kind === 'car' || m.kind === 'moto') el.innerHTML = vehicle(m.kind === 'car' ? CAR : MOTO, scene.dark);
+    if (m.label) { var l = document.createElement('span'); l.className = 'mk-label'; l.textContent = m.label; el.appendChild(l); }
+    return el;
+  }
+  function glide(entry, to) {
+    var from = entry.at, start = performance.now(), far = Math.abs(from.lat - to.lat) + Math.abs(from.lng - to.lng) > 0.02;
+    cancelAnimationFrame(entry.raf); entry.at = to;
+    if (far || matchMedia('(prefers-reduced-motion: reduce)').matches) { entry.marker.setLngLat([to.lng, to.lat]); return; }
+    (function step(now) {
+      var k = Math.min(1, (now - start) / 950);
+      entry.marker.setLngLat([from.lng + (to.lng - from.lng) * k, from.lat + (to.lat - from.lat) * k]);
+      if (k < 1) entry.raf = requestAnimationFrame(step);
+    })(start);
+  }
+  function draw() {
+    if (!map || !map.getSource('route')) return;
+    var seen = {};
+    (scene.markers || []).forEach(function (m) {
+      var signature = m.kind + '|' + (m.label || '');
+      var e = markers[m.id];
+      if (e && e.signature !== signature) { cancelAnimationFrame(e.raf); e.marker.remove(); e = null; }
+      if (!e) {
+        e = markers[m.id] = { signature: signature, at: { lat: m.lat, lng: m.lng }, raf: 0, marker: new maplibregl.Marker({ element: element(m), anchor: 'center', rotationAlignment: 'map' }).setLngLat([m.lng, m.lat]).addTo(map) };
+      } else if (e.at.lat !== m.lat || e.at.lng !== m.lng) {
+        if (m.kind === 'car' || m.kind === 'moto' || m.kind === 'me') glide(e, { lat: m.lat, lng: m.lng }); else { e.at = { lat: m.lat, lng: m.lng }; e.marker.setLngLat([m.lng, m.lat]); }
+      }
+      if (typeof m.heading === 'number') e.marker.setRotation(m.heading);
+      seen[m.id] = true;
+    });
+    Object.keys(markers).forEach(function (id) { if (!seen[id]) { cancelAnimationFrame(markers[id].raf); markers[id].marker.remove(); delete markers[id]; } });
+    // A atribuição do OpenStreetMap é obrigatória: sobe junto com o painel para nunca ficar coberta.
+    document.querySelector('.maplibregl-ctrl-bottom-right').style.bottom = ((scene.padding || {}).bottom || 0) + 'px';
+    var line = scene.route || [];
+    map.getSource('route').setData(line.length < 2 ? EMPTY : { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line.map(function (p) { return [p.lng, p.lat]; }) } });
+    var c = scene.camera;
+    if (c && c.key !== lastCamera) {
+      lastCamera = c.key;
+      var pad = scene.padding || { top: 0, bottom: 0, left: 0, right: 0 }, first = !map._placed; map._placed = true;
+      programmatic = true;
+      if (c.points.length === 1) map.easeTo({ center: [c.points[0].lng, c.points[0].lat], zoom: c.zoom || 15.5, offset: [((pad.left || 0) - (pad.right || 0)) / 2, ((pad.top || 0) - (pad.bottom || 0)) / 2], duration: first ? 0 : 700 });
+      else if (c.points.length > 1) {
+        var b = new maplibregl.LngLatBounds(); c.points.forEach(function (p) { b.extend([p.lng, p.lat]); });
+        var box = map.getContainer(), h = box.clientHeight, w = box.clientWidth, top = (pad.top || 0) + 56, bottom = (pad.bottom || 0) + 40, left = (pad.left || 0) + 48, right = (pad.right || 0) + 48;
+        if (top + bottom > h - 60) { var kv = (h - 60) / (top + bottom); top *= kv; bottom *= kv; }
+        if (left + right > w - 60) { var kh = (w - 60) / (left + right); left *= kh; right *= kh; }
+        map.fitBounds(b, { padding: { top: top, bottom: bottom, left: left, right: right }, maxZoom: 16.5, duration: first ? 0 : 700 });
+      }
+    }
+  }
+  window.caronaReceive = function (raw) {
+    var m = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (m.type === 'init') { scene.dark = m.config.dark; document.body.classList.toggle('dark', !!m.config.dark); init(m.config); }
+    if (m.type === 'scene') { var dark = scene.dark; scene = m.scene; scene.dark = dark; draw(); }
+  };
+  window.addEventListener('message', function (e) { if (e.source === window.parent && e.data && e.data.caronaMapIn) window.caronaReceive(e.data.caronaMapIn); });
+  send({ type: 'boot' });
+})();`;
+
+const css = `
+html,body,#map{margin:0;height:100%;width:100%;overflow:hidden;background:var(--bg);font-family:system-ui,sans-serif}
+.mk{position:relative;display:flex;align-items:center;justify-content:center}
+.mk svg{filter:drop-shadow(0 3px 5px rgba(6,24,28,.35))}
+.mk-me{width:18px;height:18px;border-radius:50%;background:#1C7F8C;border:3px solid #fff;box-shadow:0 0 0 9px rgba(28,127,140,.2),0 2px 6px rgba(6,24,28,.35)}
+.mk-origin{width:12px;height:12px;border-radius:50%;background:#fff;border:5px solid #0B5560;box-shadow:0 2px 6px rgba(6,24,28,.35)}
+.mk-destination{width:12px;height:12px;border-radius:50%;background:#fff;border:5px solid #F2573A;box-shadow:0 2px 6px rgba(6,24,28,.35)}
+.mk-label{position:absolute;bottom:calc(100% + 9px);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;background:#0E2328;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:9px;box-shadow:0 3px 10px rgba(6,24,28,.25)}
+.maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,.6);border-radius:6px 0 0 0;padding:1px 6px}
+.dark .maplibregl-ctrl.maplibregl-ctrl-attrib,.dark .maplibregl-ctrl-attrib a{background:rgba(10,25,29,.6);color:#A9BFC2}
+`;
+
+export function mapHtml(background: string): string {
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Mapa</title><style>${maplibreCss}</style><style>:root{--bg:${background}}${css}</style></head><body><div id="map"></div><script>${maplibreJs}</script><script>${script}</script></body></html>`;
+}

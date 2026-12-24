@@ -23,7 +23,10 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @carona/shared && npm run build -w @carona/api && npm run build -w @carona/admin",
-    "setup:env": "node scripts/setup-env.mjs"
+    "setup:env": "node scripts/setup-env.mjs",
+    "web:build": "npm run web:build -w @carona/passenger && npm run web:build -w @carona/driver",
+    "web:passenger": "node scripts/serve-web.mjs passenger",
+    "web:driver": "node scripts/serve-web.mjs driver"
   },
   "overrides": {
     "react": "19.3.0",
