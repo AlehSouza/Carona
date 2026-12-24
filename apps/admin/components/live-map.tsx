@@ -17,8 +17,8 @@ function mapStyle(map: PublicConfigView['map'], mode: ThemeMode): string | Style
 interface Props { config: PublicConfigView; points: MapPoint[]; route?: string | null; selected?: string | null; onSelect?: (id: string) => void; className?: string }
 /** Trocar de tema recria o mapa com as ruas e a rota nas cores certas. */
 export function LiveMap(props: Props) {
-  const { mode, colorBlind } = useAppearance().appearance;
-  return <ThemedMap key={`${mode}-${colorBlind}`} mode={mode} routeColor={themeColors({ mode, colorBlind }).route} {...props} />;
+  const { mode, accent, colorBlind } = useAppearance().appearance;
+  return <ThemedMap key={`${mode}-${accent}-${colorBlind}`} mode={mode} routeColor={themeColors({ mode, accent, colorBlind }).route} {...props} />;
 }
 
 function ThemedMap({ mode, routeColor, config, points, route, selected, onSelect, className }: Props & { mode: ThemeMode; routeColor: string }) {
@@ -61,7 +61,7 @@ function ThemedMap({ mode, routeColor, config, points, route, selected, onSelect
       el.title = p.label; el.setAttribute('aria-label', p.label);
       if (el.dataset.kind !== p.kind) {
         el.dataset.kind = p.kind;
-        el.innerHTML = p.kind === 'free' || p.kind === 'busy' ? CAR.replace('FILL', p.kind === 'busy' ? 'var(--color-primary)' : 'var(--color-muted)') : `<span style="display:block;width:16px;height:16px;border-radius:9px;background:#fff;border:5px solid ${p.kind === 'origin' ? 'var(--color-primary)' : 'var(--color-route)'};box-shadow:0 1px 4px rgba(14,35,40,.35)"></span>`;
+        el.innerHTML = p.kind === 'free' || p.kind === 'busy' ? CAR.replace('FILL', p.kind === 'busy' ? 'var(--color-primary)' : 'var(--color-muted)') : `<span style="display:block;width:16px;height:16px;border-radius:9px;background:var(--color-surface);border:5px solid ${p.kind === 'origin' ? 'var(--color-primary)' : 'var(--color-route)'};box-shadow:0 1px 4px rgba(14,35,40,.35)"></span>`;
       }
       marker.setLngLat([p.at.lng, p.at.lat]).setRotation(p.heading ?? 0);
     }

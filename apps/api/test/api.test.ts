@@ -1,0 +1,176 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { DriverMeView, OfferView, Page, PaymentMethodView, QuoteView, RideView, SessionView } from '@carona/shared';
+import { randomUUID } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { io, type Socket } from 'socket.io-client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+let app: NestExpressApplication;
+let base: string;
+const sockets: Socket[] = [];
+
+interface Reply<T> { status: number; body: T }
+type Failure = { error: { code: string; fields?: Record<string, string> } };
+async function call<T = Failure>(method: string, path: string, options: { token?: string; body?: unknown; form?: FormData; headers?: Record<string, string> } = {}): Promise<Reply<T>> {
+  const res = await fetch(base + path, {
+    method, headers: { ...(options.token && { Authorization: `Bearer ${options.token}` }), ...(options.body !== undefined && { 'Content-Type': 'application/json' }), ...options.headers },
+    ...(options.form ? { body: options.form } : options.body !== undefined && { body: JSON.stringify(options.body) }),
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+}
+const login = async (email: string) => (await call<SessionView>('POST', '/auth/login', { body: { email, password: 'carona123' } })).body;
+async function until<T>(get: () => Promise<T | null | undefined | false>, what: string): Promise<T> {
+  for (let i = 0; i < 100; i++) { const v = await get(); if (v) return v; await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error(`Tempo esgotado esperando: ${what}`);
+}
+
+const ORIGIN = { lat: -23.5614, lng: -46.6559, label: 'Av. Paulista' };
+const DESTINATION = { lat: -23.5874, lng: -46.6576, label: 'Parque Ibirapuera' };
+let passenger: SessionView; let driver: SessionView; let admin: SessionView;
+
+const online = (token: string, value: boolean) => call<{ driver: DriverMeView }>('POST', '/driver/availability', { token, body: { online: value, ...(value && { location: ORIGIN }) } });
+const quote = async () => (await call<QuoteView>('POST', '/rides/quote', { token: passenger.accessToken, body: { origin: ORIGIN, destination: DESTINATION } })).body;
+async function requestRide(extra: object = {}, key = randomUUID()) {
+  const q = await quote();
+  const methods = (await call<PaymentMethodView[]>('GET', '/payment-methods', { token: passenger.accessToken })).body;
+  const body = { quoteId: q.id, categoryCode: 'ECONOMICO', paymentMethodId: methods.find((m) => m.type === 'PIX')!.id, ...extra };
+  return { key, body, reply: await call<RideView>('POST', '/rides', { token: passenger.accessToken, headers: { 'Idempotency-Key': key }, body }) };
+}
+const offerFor = (token: string, rideId: string) => until(async () => { const { offer } = (await call<{ offer: OfferView | null }>('GET', '/driver/current', { token })).body; return offer?.rideId === rideId && offer; }, 'oferta');
+const step = (rideId: string, action: string, body: object = {}) => call<RideView>('POST', `/driver/rides/${rideId}/${action}`, { token: driver.accessToken, body });
+
+beforeAll(async () => {
+  const { createApp } = (await import('../dist/app.js' as string)) as { createApp: () => Promise<NestExpressApplication> };
+  app = await createApp();
+  await app.listen(0, '127.0.0.1');
+  base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+  [passenger, driver, admin] = await Promise.all([login('passageiro@demo.carona'), login('motorista@demo.carona'), login('admin@demo.carona')]);
+});
+afterAll(async () => { for (const s of sockets) s.disconnect(); await app?.close(); });
+
+describe('conta e acesso', () => {
+  it('cadastra, recusa e-mail repetido e senha fraca', async () => {
+    const body = { name: 'Bia Teste', email: 'bia@teste.carona', password: 'segura123' };
+    const created = await call<SessionView>('POST', '/auth/register', { body });
+    expect(created.status).toBe(201);
+    expect(created.body.user.roles).toEqual(['PASSENGER']);
+    expect((await call('POST', '/auth/register', { body })).status).toBe(409);
+    const weak = await call('POST', '/auth/register', { body: { ...body, email: 'x@teste.carona', password: '123' } });
+    expect(weak.status).toBe(422);
+    expect(weak.body.error.fields).toHaveProperty('password');
+  });
+  it('recupera a senha por código e invalida a antiga', async () => {
+    const { devCode } = (await call<{ devCode: string }>('POST', '/auth/password/forgot', { body: { email: 'bia@teste.carona' } })).body;
+    expect((await call('POST', '/auth/password/reset', { body: { email: 'bia@teste.carona', code: devCode, password: 'novasenha1' } })).status).toBeLessThan(300);
+    expect((await call('POST', '/auth/login', { body: { email: 'bia@teste.carona', password: 'segura123' } })).status).toBe(401);
+    expect((await call('POST', '/auth/login', { body: { email: 'bia@teste.carona', password: 'novasenha1' } })).status).toBe(200);
+  });
+  it('protege rotas por sessão e por papel', async () => {
+    expect((await call('GET', '/rides')).status).toBe(401);
+    expect((await call('GET', '/admin/overview', { token: passenger.accessToken })).status).toBe(403);
+    expect((await call('GET', '/admin/overview', { token: driver.accessToken })).status).toBe(403);
+    expect((await call('GET', '/admin/overview', { token: admin.accessToken })).status).toBe(200);
+  });
+});
+
+describe('corrida', () => {
+  it('vai do pedido à avaliação, com aviso em tempo real e pagamento', async () => {
+    const statuses: string[] = [];
+    const socket = io(base, { transports: ['websocket'], auth: { token: passenger.accessToken } });
+    sockets.push(socket);
+    socket.on('ride:updated', (r: RideView) => statuses.push(r.status));
+    await new Promise<void>((resolve, reject) => { socket.on('connect', resolve); socket.on('connect_error', reject); });
+
+    expect((await online(driver.accessToken, true)).body.driver.online).toBe(true);
+    const { reply, key, body } = await requestRide();
+    expect(reply.status).toBe(201);
+    const ride = reply.body;
+    expect(ride.status).toBe('SEARCHING');
+
+    // Repetir o mesmo pedido devolve a mesma corrida; um pedido novo é recusado.
+    const repeated = await call<RideView>('POST', '/rides', { token: passenger.accessToken, headers: { 'Idempotency-Key': key }, body });
+    expect(repeated.body.id).toBe(ride.id);
+    expect((await requestRide()).reply.status).toBe(409);
+
+    const offer = await offerFor(driver.accessToken, ride.id);
+    expect(offer.earningCents).toBeLessThan(offer.fareCents);
+    const accepts = await Promise.all([1, 2].map(() => call('POST', `/driver/offers/${offer.id}/accept`, { token: driver.accessToken })));
+    expect(accepts.some((a) => a.status === 200)).toBe(true);
+
+    expect((await step(ride.id, 'start')).status).toBe(409);
+    expect((await step(ride.id, 'arrive')).body.status).toBe('ARRIVED');
+    expect((await step(ride.id, 'complete')).status).toBe(409);
+    expect((await step(ride.id, 'start')).body.status).toBe('IN_PROGRESS');
+    expect((await call('POST', `/rides/${ride.id}/cancel`, { token: passenger.accessToken, body: { reason: 'Mudei de ideia' } })).status).toBe(409);
+    expect((await step(ride.id, 'complete')).body.status).toBe('COMPLETED');
+
+    const done = await until(async () => { const r = (await call<RideView>('GET', `/rides/${ride.id}`, { token: passenger.accessToken })).body; return r.payment?.status === 'PAID' && r; }, 'pagamento');
+    expect(done.payment).toMatchObject({ simulated: true, amountCents: ride.totalCents });
+    expect(done.commissionCents).toBeUndefined();
+    await until(async () => statuses.includes('COMPLETED'), 'aviso de corrida finalizada');
+    expect(statuses).toEqual(expect.arrayContaining(['ACCEPTED', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED']));
+
+    const rate = () => call('POST', `/rides/${ride.id}/rating`, { token: passenger.accessToken, body: { stars: 5 } });
+    expect((await rate()).status).toBeLessThan(300);
+    expect((await rate()).status).toBe(409);
+    const detail = (await call<{ ride: RideView; events: { to: string }[] }>('GET', `/admin/rides/${ride.id}`, { token: admin.accessToken })).body;
+    expect(detail.events.map((e) => e.to)).toEqual(['SEARCHING', 'ACCEPTED', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED']);
+    expect(detail.ride.commissionCents! + detail.ride.driverEarningCents!).toBe(ride.fareCents);
+  });
+
+  it('esconde a corrida de quem não participa', async () => {
+    const list = (await call<Page<RideView>>('GET', '/rides', { token: passenger.accessToken })).body;
+    const outsider = await call<SessionView>('POST', '/auth/login', { body: { email: 'bia@teste.carona', password: 'novasenha1' } });
+    expect([403, 404]).toContain((await call('GET', `/rides/${list.items[0]!.id}`, { token: outsider.body.accessToken })).status);
+  });
+
+  it('volta para a busca quando o motorista desiste e permite cancelar', async () => {
+    const ride = (await requestRide()).reply.body;
+    const offer = await offerFor(driver.accessToken, ride.id);
+    await call('POST', `/driver/offers/${offer.id}/accept`, { token: driver.accessToken });
+    expect((await step(ride.id, 'release', { reason: 'Problema no veículo' })).status).toBeLessThan(300);
+    const state = async () => (await call<RideView>('GET', `/rides/${ride.id}`, { token: passenger.accessToken })).body;
+    expect(await state()).toMatchObject({ status: 'SEARCHING', driver: null });
+    expect((await call('POST', `/rides/${ride.id}/cancel`, { token: passenger.accessToken, body: { reason: 'Demorou' } })).status).toBe(200);
+    expect((await state()).status).toBe('CANCELLED');
+  });
+
+  it('aplica o cupom e registra o subsídio', async () => {
+    const { reply } = await requestRide({ couponCode: 'BEMVINDO' });
+    expect(reply.body.discountCents).toBeGreaterThan(0);
+    expect(reply.body.totalCents).toBe(reply.body.fareCents - reply.body.discountCents);
+    await call('POST', `/rides/${reply.body.id}/cancel`, { token: passenger.accessToken, body: { reason: 'Só um teste' } });
+    await online(driver.accessToken, false);
+  });
+});
+
+describe('cadastro de motorista', () => {
+  it('só libera depois da análise da administração', async () => {
+    const { accessToken: token, user } = (await call<SessionView>('POST', '/auth/register', { body: { name: 'Rui Teste', email: 'rui@teste.carona', password: 'segura123' } })).body;
+    const bad = await call('PUT', '/driver/profile', { token, body: { cpf: '11111111111', birthDate: '1990-05-10', cnhNumber: '12345678901', cnhCategory: 'B', cnhExpiresAt: '2035-01-01' } });
+    expect(bad.body.error.fields).toHaveProperty('cpf');
+    expect((await call('PUT', '/driver/profile', { token, body: { cpf: '39053344705', birthDate: '1990-05-10', cnhNumber: '12345678901', cnhCategory: 'B', cnhExpiresAt: '2035-01-01' } })).status).toBe(200);
+    expect((await call('PUT', '/driver/vehicle', { token, body: { type: 'CAR', make: 'Fiat', model: 'Argo', year: 2022, color: 'Branco', plate: 'TST1A23' } })).status).toBe(200);
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const send = (type: string, content: Buffer, name = 'foto.png', mime = 'image/png') => { const form = new FormData(); form.append('type', type); form.append('file', new Blob([new Uint8Array(content)], { type: mime }), name); return call<{ driver: DriverMeView }>('POST', '/driver/documents', { token, form }); };
+    expect((await send('CNH', Buffer.from('<script>alert(1)</script>'))).status).toBeGreaterThanOrEqual(400);
+    let me!: DriverMeView;
+    for (const type of ['CNH', 'CRLV', 'PROFILE_PHOTO', 'CRIMINAL_RECORD']) { const r = await send(type, png); expect(r.status).toBeLessThan(300); me = r.body.driver; }
+    expect(me.status).toBe('IN_REVIEW');
+    expect(me.cpfMasked).not.toContain('390');
+    expect((await online(token, true)).status).toBeGreaterThanOrEqual(400);
+
+    const approve = (status: string) => call('POST', `/admin/drivers/${user.id}/status`, { token: admin.accessToken, body: { status } });
+    expect((await approve('APPROVED')).status).toBe(409);
+    for (const d of me.documents) expect((await call('POST', `/admin/documents/${d.id}/review`, { token: admin.accessToken, body: { decision: 'APPROVED' } })).status).toBe(204);
+    expect((await call('POST', `/admin/vehicles/${me.vehicle!.id}/review`, { token: admin.accessToken, body: { decision: 'APPROVED', categories: ['ECONOMICO'] } })).status).toBe(204);
+    await approve('APPROVED');
+    const renewed = (await call<SessionView>('POST', '/auth/login', { body: { email: 'rui@teste.carona', password: 'segura123' } })).body.accessToken;
+    expect((await online(renewed, true)).body.driver).toMatchObject({ status: 'APPROVED', online: true });
+
+    expect((await call('POST', `/admin/drivers/${user.id}/status`, { token: admin.accessToken, body: { status: 'SUSPENDED', reason: 'Teste de suspensão' } })).status).toBe(204);
+    expect((await online(renewed, true)).status).toBeGreaterThanOrEqual(400);
+  });
+});

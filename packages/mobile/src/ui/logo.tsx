@@ -15,9 +15,10 @@ export function Mark({ size = 40, color, accent }: { size?: number; color?: stri
   );
 }
 export function Logo({ size = 28, color, suffix }: { size?: number; color?: string; suffix?: string }) {
+  const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3 }}>
-      <Mark size={size * 1.25} {...(color && { color })} />
+      <Mark size={size * 1.25} {...(color && { color, accent: t.dark ? t.primary : t.route })} />
       <Text fixed style={{ fontFamily: 'SchibstedGrotesk_700Bold', fontSize: size, lineHeight: size * 1.25, letterSpacing: -size * 0.035, ...(color && { color }) }}>carona</Text>
       {suffix && <Text fixed style={{ fontSize: size * 0.62, lineHeight: size, ...(color && { color, opacity: 0.8 }) }}>{suffix}</Text>}
     </View>

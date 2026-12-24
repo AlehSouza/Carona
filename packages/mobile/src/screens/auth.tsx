@@ -48,7 +48,7 @@ export function WelcomeScreen({ headline, detail, suffix, demoEmail }: { headlin
         <Path d="M90 -20 V230 Q90 270 130 270 H330 Q370 270 370 310 V820" stroke="rgba(255,255,255,0.06)" strokeWidth={16} fill="none" />
         <Path d="M60 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H330" stroke={t.route} strokeWidth={7} strokeLinecap="round" fill="none" />
         <Circle cx={60} cy={150} r={9} fill="#FFFFFF" />
-        <Circle cx={330} cy={340} r={13} fill={t.route} stroke="#FFFFFF" strokeWidth={5} />
+        <Circle cx={330} cy={340} r={13} fill={bg} stroke={t.route} strokeWidth={7} />
       </Svg>
       <View style={{ flex: 1, paddingTop: insets.top + 24, justifyContent: 'space-between', ...(wide && { width: 460, alignSelf: 'center', paddingBottom: 48 }) }}>
         <View style={{ paddingHorizontal: 24 }}><Logo color="#FFFFFF" {...(suffix && { suffix })} /></View>
