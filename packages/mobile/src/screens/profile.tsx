@@ -16,8 +16,8 @@ import { Text } from '../ui/text';
 import { toast } from '../ui/toast';
 import { CodeStep } from './auth';
 
-/** Conta: o que muda entre os apps entra em `children`. */
-export function ProfileScreen({ children, photoUrl }: { children?: ReactNode; photoUrl?: string | null }) {
+/** Conta: o que muda entre os apps entra em `children`. Como aba, os atalhos já trazem ajuda e segurança. */
+export function ProfileScreen({ children, photoUrl, tab = false }: { children?: ReactNode; photoUrl?: string | null; tab?: boolean }) {
   const router = useRouter();
   const user = useSession((s) => s.user);
   const signOut = useSession((s) => s.signOut);
@@ -25,8 +25,8 @@ export function ProfileScreen({ children, photoUrl }: { children?: ReactNode; ph
   const [busy, setBusy] = useState(false);
   if (!user) return null;
   return (
-    <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+    <Screen tab={tab}>
+      <View style={{ flexDirection: tab ? 'row-reverse' : 'row', alignItems: 'center', gap: 16 }}>
         <Avatar name={user.name} size={68} photoUrl={photoUrl} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text variant="title" accessibilityRole="header">{user.name}</Text>
@@ -38,9 +38,9 @@ export function ProfileScreen({ children, photoUrl }: { children?: ReactNode; ph
         <Row first icon={Pencil} title="Dados pessoais" detail={user.email ?? 'Adicione um e-mail'} onPress={() => router.push('/profile/edit')} />
         <Row icon={Smartphone} title="Celular" detail={user.phone ? formatPhone(user.phone) : 'Adicione para facilitar o contato na corrida'} onPress={() => router.push('/profile/phone')} />
         <Row icon={KeyRound} title={user.hasPassword ? 'Alterar senha' : 'Criar senha'} onPress={() => router.push('/profile/password')} />
-        <Row icon={ShieldCheck} title="Segurança" detail="Contatos de confiança e telefones de emergência" onPress={() => router.push('/profile/safety')} />
+        {!tab && <Row icon={ShieldCheck} title="Segurança" detail="Contatos de confiança e telefones de emergência" onPress={() => router.push('/profile/safety')} />}
         <Row icon={Palette} title="Aparência e acessibilidade" detail="Tema, cores e tamanho da fonte" onPress={() => router.push('/profile/appearance')} />
-        <Row icon={Headset} title="Ajuda" detail="Fale com o suporte ou faça uma denúncia" onPress={() => router.push('/support')} />
+        {!tab && <Row icon={Headset} title="Ajuda" detail="Fale com o suporte ou faça uma denúncia" onPress={() => router.push('/support')} />}
       </RowGroup>
       <RowGroup>
         <Row first icon={LogOut} title="Sair" onPress={() => void signOut()} right={null} />

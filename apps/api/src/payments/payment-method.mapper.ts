@@ -5,5 +5,5 @@ export const paymentMethodLabel = (m: Pick<PaymentMethod, 'type' | 'brand' | 'la
   m.type === 'CARD' ? `${m.brand} •••• ${m.last4}` : PAYMENT_TYPE_LABEL[m.type];
 
 export const toPaymentMethodView = (m: PaymentMethod): PaymentMethodView => ({
-  id: m.id, type: m.type, label: paymentMethodLabel(m), brand: m.brand, last4: m.last4, isDefault: m.isDefault,
+  id: m.id, type: m.type, label: paymentMethodLabel(m), brand: m.brand, last4: m.last4, country: m.country, isDefault: m.isDefault,
 });

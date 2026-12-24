@@ -1,12 +1,13 @@
 import { ErrorState, errorMessage, fonts, IconButton, radius, Row, RowGroup, SkeletonList, Text, toast, useGoBack, useLocation, useFontSize, useTheme } from '@carona/mobile';
-import type { PlaceView } from '@carona/shared';
+import { distanceMeters, formatDistance, formatSchedule, type PlaceView } from '@carona/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Clock, LocateFixed, Map as MapIcon, MapPin, SearchX } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, Clock, LocateFixed, Map as MapIcon, MapPin, SearchX } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBooking } from '@/booking';
 import { reversePlace, usePlaceSearch, useRecentPlaces } from '@/queries';
+import { ScheduleDialog } from '@/schedule-dialog';
 
 type FieldName = 'origin' | 'destination';
 
@@ -16,8 +17,10 @@ export default function SearchScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ field?: FieldName }>();
-  const { origin, destination, set } = useBooking();
+  const params = useLocalSearchParams<{ field?: FieldName; later?: string }>();
+  const { origin, destination, scheduledFor, set } = useBooking();
+  const [scheduling, setScheduling] = useState(params.later === '1');
+  const [now] = useState(Date.now);
   const { state: gps, position } = useLocation();
   const [field, setField] = useState<FieldName>(params.field === 'origin' ? 'origin' : 'destination');
   const [text, setText] = useState('');
@@ -51,12 +54,16 @@ export default function SearchScreen() {
       </View>
     );
   };
+  const here = position ?? origin;
   const searching = query.length >= 3;
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
       <View style={{ width: '100%', maxWidth: 600, alignSelf: 'center', flex: 1 }}>
         <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, gap: 14, paddingBottom: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><IconButton icon={ArrowLeft} label="Voltar" onPress={goBack} floating /><Text variant="heading" accessibilityRole="header">Seu trajeto</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><IconButton icon={ArrowLeft} label="Voltar" onPress={goBack} floating /><Text variant="heading" accessibilityRole="header">Planeje sua viagem</Text></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={scheduledFor ? `Reserva para ${formatSchedule(scheduledFor, now)}. Trocar` : 'Ir agora. Trocar para mais tarde'} onPress={() => setScheduling(true)} style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 42, paddingHorizontal: 15, borderRadius: radius.pill, backgroundColor: scheduledFor ? t.primarySoft : t.sunken, opacity: pressed ? 0.75 : 1 })}>
+            <Clock size={17} color={scheduledFor ? t.primary : t.ink} /><Text variant="smallStrong" color={scheduledFor ? 'primary' : 'ink'}>{scheduledFor ? formatSchedule(scheduledFor, now) : 'Ir agora'}</Text><ChevronDown size={16} color={scheduledFor ? t.primary : t.ink} />
+          </Pressable>
           <View style={{ gap: 8 }}>{input('origin', 'Onde você está?', origin, t.primary)}{input('destination', 'Para onde vai?', destination, t.route)}</View>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 10, gap: 14, paddingBottom: insets.bottom + 24 }}>
@@ -67,8 +74,9 @@ export default function SearchScreen() {
             {field === 'origin' && <Row first icon={LocateFixed} title="Usar minha localização" onPress={() => void useHere()} right={null} />}
             <Row first={field !== 'origin'} icon={MapIcon} title="Marcar no mapa" onPress={() => router.push({ pathname: '/pick', params: { field } })} />
           </RowGroup>
-          {!searching && (recent.data?.length ?? 0) > 0 && <RowGroup>{recent.data!.map((p, i) => <Row key={p.label} first={i === 0} icon={Clock} title={p.label} detail={p.address} onPress={() => choose(p)} right={null} />)}</RowGroup>}
+          {!searching && (recent.data?.length ?? 0) > 0 && <RowGroup>{recent.data!.map((p, i) => <Row key={p.label} first={i === 0} icon={Clock} title={p.label} detail={p.address} onPress={() => choose(p)} right={here && <Text variant="small" color="muted">{formatDistance(distanceMeters(here, p))}</Text>} />)}</RowGroup>}
         </ScrollView>
+        <ScheduleDialog visible={scheduling} value={scheduledFor} onClose={() => setScheduling(false)} onChange={(v) => set({ scheduledFor: v })} />
       </View>
     </View>
   );

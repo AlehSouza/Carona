@@ -1,6 +1,6 @@
 import type { LatLng, PublicConfigView, RoadAlertType } from '@carona/shared';
 
-export interface MapMarker extends LatLng { id: string; kind: 'me' | 'origin' | 'destination' | 'car' | 'moto' | 'alert'; alert?: RoadAlertType; label?: string; heading?: number | null }
+export interface MapMarker extends LatLng { id: string; kind: 'me' | 'origin' | 'destination' | 'car' | 'moto' | 'alert' | 'tag'; alert?: RoadAlertType; label?: string; heading?: number | null }
 export interface MapCamera {
   /** A câmera só se move quando a chave muda, para não brigar com quem está arrastando o mapa. */
   key: string;

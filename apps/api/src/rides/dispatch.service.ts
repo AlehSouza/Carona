@@ -17,6 +17,8 @@ const RADIUS_STEPS = [
   { afterMs: 20_000, radiusM: 6000 },
   { afterMs: 60_000, radiusM: 10_000 },
 ];
+/** Quanto a busca de uma reserva insiste depois do horário combinado. */
+const RESERVATION_GRACE_MS = 5 * 60_000;
 /** Quem deixou a oferta expirar recebe só mais uma chance na mesma busca. */
 const MAX_EXPIRED_OFFERS = 2;
 
@@ -58,7 +60,9 @@ export class DispatchService implements OnApplicationBootstrap {
     if (open) return this.enqueue(rideId, Math.max(100, open.expiresAt.getTime() - Date.now() + 50));
 
     const elapsed = Date.now() - ride.searchingSince.getTime();
-    if (elapsed > env.SEARCH_TIMEOUT_S * 1000) {
+    // Uma reserva começa a procurar antes da hora e não desiste antes dela.
+    const deadline = Math.max(ride.searchingSince.getTime() + env.SEARCH_TIMEOUT_S * 1000, ride.scheduledFor ? ride.scheduledFor.getTime() + RESERVATION_GRACE_MS : 0);
+    if (Date.now() > deadline) {
       await this.state.exhaust(rideId);
       return;
     }

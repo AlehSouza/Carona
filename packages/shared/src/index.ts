@@ -10,3 +10,5 @@ export * from './format.js';
 export * from './labels.js';
 export * from './themes.js';
 export * from './road-alerts.js';
+export * from './countries.js';
+export * from './reservations.js';

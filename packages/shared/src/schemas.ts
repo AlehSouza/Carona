@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COUNTRY_NAME } from './countries.js';
 import {
   CATEGORY_CODES,
   COUPON_TYPES,
@@ -120,6 +121,9 @@ export const createRideSchema = z.object({
   paymentMethodId: z.uuid('Escolha uma forma de pagamento.'),
   couponCode: z.string().trim().toUpperCase().max(30).optional(),
 });
+export const createReservationSchema = createRideSchema.omit({ couponCode: true }).extend({
+  scheduledFor: z.iso.datetime({ offset: true, error: 'Escolha o dia e a hora.' }),
+});
 export const idempotencyKeySchema = z.uuid('Cabeçalho Idempotency-Key inválido.');
 export const cancelRideSchema = z.object({ reason: z.string().trim().min(2, 'Diga o motivo.').max(200) });
 export const messageSchema = z.object({
@@ -140,9 +144,9 @@ export const addPaymentMethodSchema = z.discriminatedUnion('type', [
     token: z.string().regex(/^sim_[A-Za-z0-9-]{8,64}$/, 'Token de cartão inválido.'),
     brand: z.string().trim().min(2).max(20),
     last4: z.string().regex(/^\d{4}$/),
-    holder: z.string().trim().min(3, 'Informe o nome impresso no cartão.').max(60),
     expMonth: z.number().int().min(1).max(12),
     expYear: z.number().int().min(2024).max(2060),
+    country: z.string().refine((c) => c in COUNTRY_NAME, 'Escolha o país do cartão.'),
   }).refine((v) => !isCardExpired(v.expMonth, v.expYear), { message: 'Cartão vencido.', path: ['expMonth'] }),
   z.object({ type: z.literal('PIX') }),
   z.object({ type: z.literal('CASH') }),

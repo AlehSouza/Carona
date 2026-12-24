@@ -1,19 +1,27 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from '@nestjs/common';
 import {
-  cancelRideSchema, createRideSchema, idempotencyKeySchema, messageSchema, pageSchema, type PageQuery, quoteSchema, ratingSchema, retryPaymentSchema,
+  cancelRideSchema, createReservationSchema, createRideSchema, idempotencyKeySchema, messageSchema, pageSchema, type PageQuery, quoteSchema, ratingSchema, retryPaymentSchema,
 } from '@carona/shared';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../common/auth.guard.js';
 import { pointQuery, uuidParam, zod } from '../common/zod.pipe.js';
+import { ReservationsService } from './reservations.service.js';
 import { RidesService } from './rides.service.js';
 
 @Controller()
 export class RidesController {
-  constructor(private readonly rides: RidesService) {}
+  constructor(
+    private readonly rides: RidesService,
+    private readonly reservations: ReservationsService,
+  ) {}
 
   @Get('drivers/nearby')
   nearby(@CurrentUser() user: AuthUser, @Query(zod(pointQuery)) q: z.infer<typeof pointQuery>) {
     return this.rides.nearbyDrivers(q, user.id);
+  }
+  @Get('categories')
+  categories() {
+    return this.rides.categories();
   }
   @HttpCode(200) @Post('rides/quote')
   quote(@CurrentUser() user: AuthUser, @Body(zod(quoteSchema)) body: z.infer<typeof quoteSchema>) {
@@ -34,6 +42,18 @@ export class RidesController {
   @Get('rides')
   history(@CurrentUser() user: AuthUser, @Query(zod(pageSchema)) q: PageQuery) {
     return this.rides.history({ kind: 'passenger', userId: user.id }, q.page, q.pageSize);
+  }
+  @Post('reservations')
+  reserve(@CurrentUser() user: AuthUser, @Headers('idempotency-key') key: string, @Body(zod(createReservationSchema)) body: z.infer<typeof createReservationSchema>) {
+    return this.reservations.create(user.id, zod(idempotencyKeySchema).transform(key), body);
+  }
+  @Get('reservations')
+  reserved(@CurrentUser() user: AuthUser) {
+    return this.reservations.list(user.id);
+  }
+  @HttpCode(200) @Post('reservations/:id/cancel')
+  cancelReservation(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
+    return this.reservations.cancel(user.id, id);
   }
   @Get('rides/:id')
   get(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {

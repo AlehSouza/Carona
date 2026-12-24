@@ -3,6 +3,7 @@ import type { OnApplicationBootstrap } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { DriversService } from '../drivers/drivers.service.js';
 import { RoadAlertsService } from '../road-alerts/road-alerts.service.js';
+import { ReservationsService } from '../rides/reservations.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 
 export const MAINTENANCE_QUEUE = 'maintenance';
@@ -12,6 +13,7 @@ export const MAINTENANCE_QUEUE = 'maintenance';
 export class MaintenanceProcessor extends WorkerHost implements OnApplicationBootstrap {
   constructor(
     @InjectQueue(MAINTENANCE_QUEUE) private readonly queue: Queue,
+    private readonly reservations: ReservationsService,
     private readonly drivers: DriversService,
     private readonly payments: PaymentsService,
     private readonly roadAlerts: RoadAlertsService,
@@ -22,6 +24,7 @@ export class MaintenanceProcessor extends WorkerHost implements OnApplicationBoo
     await this.queue.upsertJobScheduler('sweep', { every: 60_000 }, { name: 'sweep', opts: { removeOnComplete: true, removeOnFail: 50 } });
   }
   async process() {
+    await this.reservations.startDue();
     await this.drivers.sweepStale();
     await this.payments.recoverPending();
     await this.roadAlerts.forgetOld();

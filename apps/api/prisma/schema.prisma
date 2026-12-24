@@ -172,6 +172,7 @@ model User {
   trustedContacts  TrustedContact[]
   rideShares       RideShare[]
   emergencies      Emergency[]
+  reservations     Reservation[]
 
   @@index([createdAt])
 }
@@ -297,7 +298,8 @@ model RideCategory {
   sortOrder        Int          @default(0)
   updatedAt        DateTime     @updatedAt
 
-  rides Ride[]
+  rides        Ride[]
+  reservations Reservation[]
 }
 
 model Ride {
@@ -337,6 +339,8 @@ model Ride {
   couponId        String?       @db.Uuid
   coupon          Coupon?       @relation(fields: [couponId], references: [id])
 
+  /// Horário combinado, quando veio de uma reserva.
+  scheduledFor DateTime?
   boardingCode String?
   cancelledBy  RideActor?
   cancelReason String?
@@ -361,6 +365,7 @@ model Ride {
   tickets      SupportTicket[]
   shares       RideShare[]
   emergencies  Emergency[]
+  reservation  Reservation?
 
   @@unique([passengerId, idempotencyKey])
   @@index([passengerId, requestedAt(sort: Desc)])
@@ -443,12 +448,15 @@ model PaymentMethod {
   holder    String?
   expMonth  Int?
   expYear   Int?
+  /// País emissor do cartão (ISO 3166).
+  country   String?           @db.Char(2)
   isDefault Boolean           @default(false)
   deletedAt DateTime?
   createdAt DateTime          @default(now())
 
-  rides    Ride[]
-  payments Payment[]
+  rides        Ride[]
+  payments     Payment[]
+  reservations Reservation[]
 
   @@index([userId])
 }
@@ -589,6 +597,51 @@ model Emergency {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+}
+
+enum ReservationStatus {
+  SCHEDULED
+  STARTED
+  CANCELLED
+  FAILED
+}
+
+/// Corrida marcada para depois. Vira uma corrida normal pouco antes do horário, com o preço combinado.
+model Reservation {
+  id              String            @id @default(uuid()) @db.Uuid
+  status          ReservationStatus @default(SCHEDULED)
+  passengerId     String            @db.Uuid
+  passenger       User              @relation(fields: [passengerId], references: [id])
+  categoryCode    CategoryCode
+  category        RideCategory      @relation(fields: [categoryCode], references: [code])
+  paymentMethodId String            @db.Uuid
+  paymentMethod   PaymentMethod     @relation(fields: [paymentMethodId], references: [id])
+  idempotencyKey  String            @db.Uuid
+  scheduledFor    DateTime
+
+  originLat     Float
+  originLng     Float
+  originLabel   String
+  originAddress String
+  destLat       Float
+  destLng       Float
+  destLabel     String
+  destAddress   String
+  distanceM     Int
+  durationS     Int
+  polyline      String
+  fareCents     Int
+  commissionBps Int
+
+  rideId        String?  @unique @db.Uuid
+  ride          Ride?    @relation(fields: [rideId], references: [id])
+  failureReason String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([passengerId, idempotencyKey])
+  @@index([passengerId, scheduledFor])
+  @@index([status, scheduledFor])
 }
 
 /// Alerta de trânsito avisado por motoristas. Só vai para o mapa com avisos suficientes.

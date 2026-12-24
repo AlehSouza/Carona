@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { DriverMeView, OfferView, Page, PaymentMethodView, QuoteView, RideView, RoadAlertReportView, RoadAlertView, SessionView, SharedRideView } from '@carona/shared';
+import type { DriverMeView, OfferView, Page, PaymentMethodView, QuoteView, ReservationView, RideView, RoadAlertReportView, RoadAlertView, SessionView, SharedRideView } from '@carona/shared';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
@@ -142,6 +142,68 @@ describe('corrida', () => {
     expect(reply.body.totalCents).toBe(reply.body.fareCents - reply.body.discountCents);
     await call('POST', `/rides/${reply.body.id}/cancel`, { token: passenger.accessToken, body: { reason: 'Só um teste' } });
     await online(driver.accessToken, false);
+  });
+});
+
+describe('reservas e cartão', () => {
+  const HOUR = 3_600_000;
+  const service = async () => {
+    const { ReservationsService } = (await import('../dist/rides/reservations.service.js' as string)) as { ReservationsService: new () => { startDue: () => Promise<void> } };
+    const { PrismaService } = (await import('../dist/common/prisma.service.js' as string)) as { PrismaService: new () => { reservation: { update: (a: object) => Promise<unknown> } } };
+    return { reservations: app.get(ReservationsService), prisma: app.get(PrismaService) };
+  };
+  async function reserve(ahead: number, key = randomUUID()) {
+    const q = await quote();
+    const method = (await call<PaymentMethodView[]>('GET', '/payment-methods', { token: passenger.accessToken })).body.find((m) => m.type === 'PIX')!;
+    const body = { quoteId: q.id, categoryCode: 'ECONOMICO', paymentMethodId: method.id, scheduledFor: new Date(Date.now() + ahead).toISOString() };
+    return { fare: q.options.find((o) => o.code === 'ECONOMICO')!.fareCents, body, key, reply: await call<ReservationView>('POST', '/reservations', { token: passenger.accessToken, headers: { 'Idempotency-Key': key }, body }) };
+  }
+  const list = async () => (await call<ReservationView[]>('GET', '/reservations', { token: passenger.accessToken })).body;
+
+  it('valida o horário, não duplica e deixa cancelar', async () => {
+    expect((await reserve(5 * 60_000)).reply.status).toBe(422);
+    expect((await reserve(31 * 24 * HOUR)).reply.status).toBe(422);
+    const { reply, body, key, fare } = await reserve(3 * HOUR);
+    expect(reply.status).toBe(201);
+    expect(reply.body).toMatchObject({ status: 'SCHEDULED', fareCents: fare, rideId: null });
+    const again = await call<ReservationView>('POST', '/reservations', { token: passenger.accessToken, headers: { 'Idempotency-Key': key }, body });
+    expect(again.body.id).toBe(reply.body.id);
+    expect((await reserve(3 * HOUR + 60_000)).reply.status).toBe(409);
+    expect((await call('POST', `/reservations/${reply.body.id}/cancel`, { token: driver.accessToken })).status).toBe(404);
+    expect((await call<ReservationView>('POST', `/reservations/${reply.body.id}/cancel`, { token: passenger.accessToken })).body.status).toBe('CANCELLED');
+    expect(await list()).toHaveLength(0);
+  });
+  it('vira uma corrida só perto do horário, com o preço combinado', async () => {
+    const { reservations, prisma } = await service();
+    const { reply, fare } = await reserve(2 * HOUR);
+    await reservations.startDue();
+    expect((await list())[0]?.status).toBe('SCHEDULED');
+    const scheduledFor = new Date(Date.now() + 5 * 60_000);
+    await prisma.reservation.update({ where: { id: reply.body.id }, data: { scheduledFor } });
+    await Promise.all([reservations.startDue(), reservations.startDue()]);
+    const ride = await until(async () => (await call<{ ride: RideView | null }>('GET', '/rides/active', { token: passenger.accessToken })).body.ride, 'corrida da reserva');
+    expect(ride).toMatchObject({ status: 'SEARCHING', fareCents: fare, scheduledFor: scheduledFor.toISOString() });
+    expect(await list()).toHaveLength(0);
+    expect((await call('POST', `/reservations/${reply.body.id}/cancel`, { token: passenger.accessToken })).status).toBe(409);
+
+    // Outra reserva na mesma hora espera a corrida atual e, passado o horário, falha dizendo o motivo.
+    const second = await reserve(4 * HOUR);
+    await prisma.reservation.update({ where: { id: second.reply.body.id }, data: { scheduledFor: new Date(Date.now() + 60_000) } });
+    await reservations.startDue();
+    expect((await list())[0]?.status).toBe('SCHEDULED');
+    await prisma.reservation.update({ where: { id: second.reply.body.id }, data: { scheduledFor: new Date(Date.now() - 60_000) } });
+    await reservations.startDue();
+    expect((await list())[0]).toMatchObject({ status: 'FAILED', failureReason: 'Você estava em outra corrida no horário da reserva.' });
+    await call('POST', `/rides/${ride.id}/cancel`, { token: passenger.accessToken, body: { reason: 'Mudei de ideia' } });
+  });
+  it('guarda o país do cartão e recusa país inexistente', async () => {
+    const card = { type: 'CARD', token: `sim_${randomUUID()}`, brand: 'Visa', last4: '4242', expMonth: 12, expYear: 2030 };
+    const add = (extra: object) => call<PaymentMethodView>('POST', '/payment-methods', { token: passenger.accessToken, body: { ...card, ...extra } });
+    expect((await add({ country: 'ZZ' })).status).toBe(422);
+    expect((await add({})).status).toBe(422);
+    const { body } = await add({ country: 'PT' });
+    expect(body).toMatchObject({ country: 'PT', last4: '4242' });
+    await call('DELETE', `/payment-methods/${body.id}`, { token: passenger.accessToken });
   });
 });
 

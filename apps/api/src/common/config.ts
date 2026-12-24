@@ -51,6 +51,8 @@ const schema = z.object({
 
   /** Motoristas diferentes que precisam avisar do mesmo problema para ele entrar no mapa. */
   ROAD_ALERT_MIN_REPORTS: z.coerce.number().int().min(1).default(10),
+  /** Quantos minutos antes do horário uma reserva começa a procurar motorista. */
+  RESERVATION_LEAD_MIN: z.coerce.number().int().min(1).max(30).default(10),
   OFFER_TIMEOUT_S: z.coerce.number().default(15),
   SEARCH_TIMEOUT_S: z.coerce.number().default(180),
   DISPATCH_RETRY_MS: z.coerce.number().default(3000),

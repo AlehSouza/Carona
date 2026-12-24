@@ -1,10 +1,10 @@
-import { api, Avatar, Button, callPhone, IconButton, keys, MapPanel, RatingText, ReasonDialog, RoutePlaces, ShareRideButton, Text, toast, useTheme, useUnreadCount, radius } from '@carona/mobile';
-import { firstName, formatDistance, formatDuration, formatMoney, formatPlate, formatRating, formatTime, type RideView } from '@carona/shared';
+import { api, Avatar, Button, callPhone, IconButton, keys, MapPanel, RatingText, ReasonDialog, RoutePlaces, ShareRideButton, Text, toast, useTheme, useUnreadCount, radius, VehicleArt } from '@carona/mobile';
+import { firstName, formatDistance, formatDuration, formatMoney, formatPlate, formatRating, formatSchedule, formatTime, type RideView } from '@carona/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { MessageCircle, Phone } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 export function RidePanel({ ride, onHeight }: { ride: RideView; onHeight: (h: number) => void }) {
@@ -18,14 +18,16 @@ export function RidePanel({ ride, onHeight }: { ride: RideView; onHeight: (h: nu
   const eta = tracking?.etaS ?? null;
 
   const headline = {
-    SEARCHING: 'Procurando motorista', ACCEPTED: eta !== null ? `${firstName(driver?.name ?? '')} chega em ${formatDuration(eta)}` : 'Motorista a caminho', ARRIVED: `${firstName(driver?.name ?? '')} chegou ao embarque`,
+    SEARCHING: 'Procurando motorista', ACCEPTED: eta !== null ? `Partida em ${formatDuration(eta)}` : 'Motorista a caminho', ARRIVED: `${firstName(driver?.name ?? '')} chegou ao embarque`,
     IN_PROGRESS: eta !== null ? `Chegada às ${formatTime(new Date(now + eta * 1000).toISOString())}` : 'Em viagem',
   }[ride.status as string] ?? '';
   const detail = {
-    SEARCHING: 'Avisamos os motoristas mais próximos, um de cada vez.', ACCEPTED: tracking?.remainingM ? `A ${formatDistance(tracking.remainingM)} de ${ride.origin.label}` : `Embarque em ${ride.origin.label}`,
-    ARRIVED: `Encontre o veículo em ${ride.origin.label}`, IN_PROGRESS: tracking?.remainingM ? `Faltam ${formatDistance(tracking.remainingM)} até ${ride.destination.label}` : `A caminho de ${ride.destination.label}`,
+    SEARCHING: 'Avisamos os motoristas mais próximos, um de cada vez.', ACCEPTED: `${firstName(driver?.name ?? '')} está a caminho${tracking?.remainingM ? `, a ${formatDistance(tracking.remainingM)}` : ''}`,
+    ARRIVED: 'Confira a placa antes de entrar.', IN_PROGRESS: tracking?.remainingM ? `Faltam ${formatDistance(tracking.remainingM)} até ${ride.destination.label}` : `A caminho de ${ride.destination.label}`,
   }[ride.status as string] ?? '';
 
+  const waiting = ride.status === 'ACCEPTED' || ride.status === 'ARRIVED';
+  const box: ViewStyle = { borderRadius: radius.large, borderWidth: 1, borderColor: t.line, padding: 15 };
   const charged = ride.status === 'ARRIVED' || (ride.freeCancelUntil !== null && Date.parse(ride.freeCancelUntil) < now);
   return (
     <MapPanel contentKey={ride.status} onHeight={onHeight}>
@@ -38,15 +40,35 @@ export function RidePanel({ ride, onHeight }: { ride: RideView; onHeight: (h: nu
       </View>
       {ride.status === 'SEARCHING' ? <SearchBar /> : driver && vehicle && (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Avatar name={driver.name} size={56} photoUrl={driver.photoUrl} />
-            <View style={{ flex: 1, gap: 2 }}><Text variant="heading" numberOfLines={1}>{driver.name}</Text><RatingText value={formatRating(driver.ratingAvg)} /></View>
-            {ride.contactPhone && <IconButton icon={Phone} label="Ligar para o motorista" onPress={() => void callPhone(ride.contactPhone!)} />}
-            <IconButton icon={MessageCircle} label="Abrir chat" badge={unread} onPress={() => router.push(`/chat/${ride.id}`)} />
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: t.sunken, borderRadius: radius.medium, padding: 14 }}>
-            <View style={{ flex: 1 }}><Text variant="strong">{vehicle.make} {vehicle.model}</Text><Text variant="small" color="muted">{vehicle.color}</Text></View>
-            <View accessibilityLabel={`Placa ${vehicle.plate}`} style={{ borderWidth: 2, borderColor: t.ink, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 4, backgroundColor: t.surface }}><Text variant="heading" style={{ letterSpacing: 1.2 }}>{formatPlate(vehicle.plate)}</Text></View>
+          {waiting && (
+            <View style={{ ...box, gap: 3 }}>
+              <Text variant="small" color="muted">{ride.scheduledFor ? `Reserva para ${formatSchedule(ride.scheduledFor, now).toLowerCase()}` : 'Onde esperar'}</Text>
+              <Text variant="title">Espere em {ride.origin.label}</Text>
+              <Text variant="small" color="muted">Vá até o ponto de embarque marcado no mapa.</Text>
+            </View>
+          )}
+          <View style={{ ...box, gap: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ paddingTop: 22 }}>
+                <VehicleArt type={vehicle.type} color={vehicle.color} width={104} />
+                <View style={{ position: 'absolute', left: 0, bottom: 14, borderRadius: 30, borderWidth: 3, borderColor: t.surface }}><Avatar name={driver.name} size={48} photoUrl={driver.photoUrl} /></View>
+              </View>
+              <View style={{ flex: 1, alignItems: 'flex-end', gap: 1 }}>
+                <Text variant="title" accessibilityLabel={`Placa ${vehicle.plate.split('').join(' ')}`} style={{ letterSpacing: 1 }}>{formatPlate(vehicle.plate)}</Text>
+                <Text variant="small" color="muted" style={{ textAlign: 'right' }}>{vehicle.make} {vehicle.model} {vehicle.color.toLowerCase()}</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text variant="strong" numberOfLines={1} style={{ flexShrink: 1 }}>{driver.name}</Text><RatingText value={formatRating(driver.ratingAvg)} />
+              <Text variant="small" color="muted" style={{ flex: 1, textAlign: 'right' }}>{trips(driver.completedRides ?? 0)}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Abrir chat, ${unread} novas` : 'Abrir chat'} onPress={() => router.push(`/chat/${ride.id}`)} style={({ pressed }) => ({ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15, borderRadius: radius.medium, backgroundColor: t.sunken, opacity: pressed ? 0.75 : 1 })}>
+                <MessageCircle size={20} color={t.primary} /><Text variant="smallStrong" numberOfLines={1} style={{ flex: 1 }}>{unread ? (unread === 1 ? '1 mensagem nova' : `${unread} mensagens novas`) : 'Envie uma mensagem'}</Text>
+                {unread > 0 && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.primary }} />}
+              </Pressable>
+              {ride.contactPhone && <IconButton icon={Phone} label="Ligar para o motorista" onPress={() => void callPhone(ride.contactPhone!)} />}
+            </View>
           </View>
         </>
       )}
@@ -75,6 +97,8 @@ export function RidePanel({ ride, onHeight }: { ride: RideView; onHeight: (h: nu
     </MapPanel>
   );
 }
+
+const trips = (n: number) => (n === 1 ? '1 viagem' : `${n.toLocaleString('pt-BR')} viagens`);
 
 function SearchBar() {
   const t = useTheme();

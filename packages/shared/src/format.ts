@@ -28,4 +28,14 @@ const day = dt({ day: '2-digit', month: 'short' });
 const full = dt({ day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export const formatTime = (iso: string) => time.format(new Date(iso));
 export const formatDay = (iso: string) => day.format(new Date(iso)).replace('.', '');
+const isoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** Dia no formato AAAA-MM-DD, no horário de Brasília. */
+export const dayKey = (at: number) => isoDay.format(new Date(at));
+const weekday = dt({ weekday: 'short', day: 'numeric', month: 'short' });
+/** "Hoje", "Amanhã" ou o dia da semana com a data. */
+export function formatDayName(at: number, now: number): string {
+  const key = dayKey(at);
+  return key === dayKey(now) ? 'Hoje' : key === dayKey(now + 86_400_000) ? 'Amanhã' : weekday.format(new Date(at)).replace(/^./, (c) => c.toUpperCase()).replaceAll('.', '');
+}
+export const formatSchedule = (iso: string, now: number) => `${formatDayName(Date.parse(iso), now)}, ${formatTime(iso)}`;
 export const formatDateTime = (iso: string) => full.format(new Date(iso)).replace(',', ' às');

@@ -1,5 +1,5 @@
-import type { CouponView, Page, PaymentMethodView, PlaceView, QuoteView, RideView } from '@carona/shared';
-import { api, keepNewestTracking, keys, useSocketEvent, withTracking } from '@carona/mobile';
+import type { CategoryView, CouponView, Page, PaymentMethodView, PlaceView, QuoteView, ReservationView, RideView } from '@carona/shared';
+import { api, keepNewestTracking, keys, toast, useSocketEvent, withTracking } from '@carona/mobile';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useBooking } from './booking';
@@ -26,6 +26,11 @@ export function useActiveRide() {
       setBooking({ finished: r });
       void client.invalidateQueries({ queryKey: keys.rides });
     } else client.setQueryData<RideView | null>(keys.activeRide, (known) => keepNewestTracking(r, known));
+  });
+  useSocketEvent('reservation:updated', (r) => {
+    void client.invalidateQueries({ queryKey: keys.reservations });
+    if (r.status === 'STARTED') { toast.success('Chegou a hora da sua reserva. Estamos procurando motorista.'); void client.invalidateQueries({ queryKey: keys.activeRide }); }
+    if (r.status === 'FAILED') toast.error(`Sua reserva não aconteceu. ${r.failureReason ?? ''}`);
   });
   useSocketEvent('ride:tracking', ({ rideId, tracking }) => {
     client.setQueryData<RideView | null>(keys.activeRide, (r) => (r?.id === rideId ? withTracking(r, tracking) : r));
@@ -57,13 +62,17 @@ export const useNearbyDrivers = (p: { lat: number; lng: number } | null, enabled
   queryKey: ['nearby', p && [p.lat.toFixed(3), p.lng.toFixed(3)]], enabled: enabled && p !== null, refetchInterval: 5000, placeholderData: keepPreviousData,
   queryFn: () => api<{ id: string; lat: number; lng: number; heading: number | null; type: 'CAR' | 'MOTO' }[]>('GET', `/drivers/nearby?lat=${p!.lat}&lng=${p!.lng}`),
 });
+const recentRides = { queryKey: [...keys.rides, 'recent'], queryFn: () => api<Page<RideView>>('GET', '/rides?pageSize=30') };
 /** Destinos recentes, sem repetir. */
 export const useRecentPlaces = () => useQuery({
-  queryKey: [...keys.rides, 'recent'],
-  queryFn: async () => {
-    const { items } = await api<Page<RideView>>('GET', '/rides?pageSize=30');
+  ...recentRides,
+  select: ({ items }) => {
     const seen = new Set<string>();
     return items.map((r) => r.destination).filter((p) => !seen.has(p.label) && seen.add(p.label)).slice(0, 5);
   },
 });
+/** Corrida com pagamento recusado: enquanto existir, não dá para pedir outra. */
+export const useUnpaidRide = () => useQuery({ ...recentRides, select: ({ items }) => items.find((r) => r.payment?.status === 'FAILED') ?? null }).data ?? null;
+export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<CategoryView[]>('GET', '/categories'), staleTime: 10 * 60_000 });
+export const useReservations = () => useQuery({ queryKey: keys.reservations, queryFn: () => api<ReservationView[]>('GET', '/reservations'), refetchInterval: 60_000 });
 export const reversePlace = (p: { lat: number; lng: number }) => api<PlaceView>('GET', `/geo/reverse?lat=${p.lat}&lng=${p.lng}`);

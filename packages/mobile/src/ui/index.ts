@@ -7,3 +7,4 @@ export * from './panel';
 export * from './toast';
 export * from './dialog';
 export * from './logo';
+export * from './vehicle-art';

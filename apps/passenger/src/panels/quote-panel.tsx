@@ -1,23 +1,28 @@
-import { api, ApiError, Button, Dialog, ErrorState, errorMessage, Field, keys, MapPanel, Notice, radius, Skeleton, Text, toast, useTheme, uuid } from '@carona/mobile';
-import { calculateDiscount, type CouponCheckView, formatDistance, formatDuration, formatMoney, type QuoteView, type RideView } from '@carona/shared';
+import { api, ApiError, Badge, Button, Dialog, ErrorState, errorMessage, Field, IconButton, keys, MapPanel, Notice, radius, Skeleton, Text, toast, useTheme, uuid } from '@carona/mobile';
+import { calculateDiscount, type CouponCheckView, formatDistance, formatDuration, formatMoney, formatSchedule, type QuoteView, type ReservationView, type RideView } from '@carona/shared';
 import { type UseQueryResult, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Banknote, Bike, Car, CarFront, ChevronRight, CreditCard, Gem, type LucideIcon, QrCode, TicketPercent, UserRound } from 'lucide-react-native';
+import { Banknote, CalendarClock, ChevronRight, CreditCard, type LucideIcon, QrCode, TicketPercent, UserRound } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useBooking } from '@/booking';
+import { CategoryArt } from '@/category-tile';
 import { usePaymentMethods } from '@/queries';
+import { ScheduleDialog } from '@/schedule-dialog';
 
-const CATEGORY_ICON: Record<string, LucideIcon> = { ECONOMICO: Car, COMFORT: CarFront, EXECUTIVO: Gem, MOTO: Bike };
 export const PAYMENT_ICON: Record<string, LucideIcon> = { CARD: CreditCard, PIX: QrCode, CASH: Banknote };
 
 export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteView>; onHeight: (h: number) => void }) {
   const t = useTheme();
   const router = useRouter();
   const client = useQueryClient();
-  const { category, set, paymentMethodId, coupon, destination, reset } = useBooking();
+  const { category, set, paymentMethodId, destination, scheduledFor, reset, ...booking } = useBooking();
+  // Cupons valem na hora do pedido: a reserva já sai com o preço fechado.
+  const coupon = scheduledFor ? null : booking.coupon;
   const methods = usePaymentMethods();
   const [dialog, setDialog] = useState<'payment' | 'coupon' | null>(null);
+  const [scheduling, setScheduling] = useState(false);
+  const [now] = useState(Date.now);
   const [code, setCode] = useState('');
   const [couponError, setCouponError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -26,6 +31,7 @@ export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteVie
   const options = quote.data?.options ?? [];
   const selected = options.find((o) => o.code === category) ?? options[0];
   const method = methods.data?.find((m) => m.id === paymentMethodId) ?? methods.data?.find((m) => m.isDefault) ?? methods.data?.[0];
+  const cheapest = options.length > 1 ? Math.min(...options.map((o) => o.fareCents)) : null;
   const discount = (fare: number) => (coupon ? calculateDiscount(coupon, fare) : 0);
 
   const applyCoupon = async () => {
@@ -47,12 +53,22 @@ export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteVie
     if (!quote.data || !selected) return;
     if (!method) return router.push('/payments/new');
     setBusy(true);
-    const body = { quoteId: quote.data.id, categoryCode: selected.code, paymentMethodId: method.id, ...(coupon && { couponCode: coupon.code }) };
+    const body = { quoteId: quote.data.id, categoryCode: selected.code, paymentMethodId: method.id, ...(scheduledFor && { scheduledFor }), ...(coupon && { couponCode: coupon.code }) };
     // A mesma tentativa reaproveita a chave: repetir depois de uma falha de rede não cria outra corrida.
     const signature = JSON.stringify(body);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: uuid() };
     try {
-      const ride = await api<RideView>('POST', '/rides', { body, headers: { 'Idempotency-Key': attempt.current.key } });
+      const headers = { 'Idempotency-Key': attempt.current.key };
+      if (scheduledFor) {
+        const reservation = await api<ReservationView>('POST', '/reservations', { body, headers });
+        attempt.current = null;
+        void client.invalidateQueries({ queryKey: keys.reservations });
+        toast.success(`Reserva confirmada: ${formatSchedule(reservation.scheduledFor, now).toLowerCase()}.`);
+        reset();
+        router.navigate('/rides');
+        return;
+      }
+      const ride = await api<RideView>('POST', '/rides', { body, headers });
       attempt.current = null;
       client.setQueryData(keys.activeRide, ride);
       void client.invalidateQueries({ queryKey: keys.coupons });
@@ -60,6 +76,7 @@ export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteVie
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
       if (err?.code === 'QUOTE_EXPIRED') void quote.refetch();
+      if (err?.code === 'INVALID_TIME') setScheduling(true);
       if (err?.code === 'ACTIVE_RIDE') void client.invalidateQueries({ queryKey: keys.activeRide });
       if (err?.code === 'COUPON_INVALID') set({ coupon: null });
       if (err?.code === 'PAYMENT_DUE' && err.fields?.['rideId']) router.push(`/rides/${err.fields['rideId']}`);
@@ -84,29 +101,33 @@ export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteVie
           <>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {chip(PayIcon, method?.label ?? 'Pagamento', () => (methods.data?.length ? setDialog('payment') : router.push('/payments/new')))}
-              {chip(TicketPercent, coupon?.code ?? 'Cupom', () => { setCode(coupon?.code ?? ''); setCouponError(undefined); setDialog('coupon'); }, !!coupon)}
+              {!scheduledFor && chip(TicketPercent, coupon?.code ?? 'Cupom', () => { setCode(coupon?.code ?? ''); setCouponError(undefined); setDialog('coupon'); }, !!coupon)}
             </View>
-            <Button label={selected ? (method ? `Pedir ${selected.name}` : 'Escolher pagamento') : 'Calculando preço'} onPress={() => void request()} loading={busy && dialog === null} disabled={!selected || methods.isPending} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Button style={{ flex: 1 }} label={selected ? (method ? `${scheduledFor ? 'Reservar' : 'Pedir'} ${selected.name}` : 'Escolher pagamento') : 'Calculando preço'} onPress={() => void request()} loading={busy && dialog === null} disabled={!selected || methods.isPending} />
+              <IconButton icon={CalendarClock} label={scheduledFor ? 'Trocar o horário' : 'Reservar para mais tarde'} onPress={() => setScheduling(true)} />
+            </View>
           </>
         )}
       >
         <View style={{ gap: 2 }}>
-          <Text variant="heading" accessibilityRole="header" numberOfLines={1}>{destination?.label}</Text>
+          <Text variant="heading" accessibilityRole="header" numberOfLines={1}>{scheduledFor ? 'Reserve uma viagem' : destination?.label}</Text>
+          {scheduledFor && <Text variant="smallStrong" color="primary">Embarque: {formatSchedule(scheduledFor, now).toLowerCase()}</Text>}
           {quote.data ? <Text variant="small" color="muted">{formatDistance(quote.data.distanceM)}, cerca de {formatDuration(quote.data.durationS)}</Text> : <Skeleton width={150} height={14} />}
         </View>
         {quote.data?.routeSource === 'estimate' && <Notice>O serviço de rotas não respondeu. Distância e preço foram estimados em linha reta.</Notice>}
         <View accessibilityRole="radiogroup" style={{ gap: 6, marginHorizontal: -8 }}>
           {!quote.data ? [0, 1, 2].map((i) => <View key={i} style={{ flexDirection: 'row', gap: 14, padding: 12, alignItems: 'center' }}><Skeleton width={42} height={42} round /><View style={{ flex: 1, gap: 7 }}><Skeleton width="45%" /><Skeleton width="65%" height={12} /></View><Skeleton width={62} height={18} /></View>)
             : options.map((o) => {
-              const Icon = CATEGORY_ICON[o.code] ?? Car;
               const on = o.code === selected?.code;
               const off = discount(o.fareCents);
               return (
                 <Pressable key={o.code} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${o.name}, ${formatMoney(o.fareCents - off)}`} onPress={() => set({ category: o.code })} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, padding: 11, borderRadius: radius.medium, borderWidth: 2, borderColor: on ? t.primary : 'transparent', backgroundColor: on ? t.primarySoft : 'transparent' }}>
-                  <Icon size={27} color={t.primary} strokeWidth={1.7} />
+                  <View style={{ width: 64, alignItems: 'center' }}><CategoryArt category={o} width={62} /></View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Text variant="strong">{o.name}</Text><UserRound size={13} color={t.muted} /><Text variant="small" color="muted" style={{ marginLeft: -4 }}>{o.seats}</Text></View>
-                    <Text variant="small" color="muted" numberOfLines={1}>{o.pickupEtaS === null ? 'Sem motorista por perto' : `Chega em ${formatDuration(o.pickupEtaS)}`}</Text>
+                    <Text variant="small" color="muted" numberOfLines={1}>{scheduledFor ? o.description : o.pickupEtaS === null ? 'Sem motorista por perto' : `Chega em ${formatDuration(o.pickupEtaS)}`}</Text>
+                    {o.fareCents === cheapest && <View style={{ marginTop: 5 }}><Badge label="Mais barato" tone="info" /></View>}
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text variant="strong">{formatMoney(o.fareCents - off)}</Text>
@@ -117,6 +138,7 @@ export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteVie
             })}
         </View>
       </MapPanel>
+      <ScheduleDialog visible={scheduling} value={scheduledFor} onClose={() => setScheduling(false)} onChange={(v) => set({ scheduledFor: v })} />
       <Dialog visible={dialog === 'payment'} onClose={() => setDialog(null)} title="Como você quer pagar?">
         <View style={{ gap: 8 }}>
           {methods.data?.map((m) => {

@@ -1,11 +1,12 @@
 import type { LocationUpdate } from './schemas.js';
-import type { MessageView, OfferView, RideView, RoadAlertBase, TrackingView } from './views.js';
+import type { MessageView, OfferView, ReservationView, RideView, RoadAlertBase, TrackingView } from './views.js';
 
 /** Eventos do servidor para o cliente (Socket.IO). */
 export interface ServerEvents {
   'ride:updated': (ride: RideView) => void;
   'ride:tracking': (payload: { rideId: string; tracking: TrackingView }) => void;
   'ride:message': (message: MessageView) => void;
+  'reservation:updated': (reservation: ReservationView) => void;
   'offer:new': (offer: OfferView) => void;
   'offer:closed': (payload: { offerId: string; reason: 'EXPIRED' | 'CANCELLED' | 'TAKEN' }) => void;
   'driver:updated': () => void;

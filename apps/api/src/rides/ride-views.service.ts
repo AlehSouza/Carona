@@ -18,6 +18,7 @@ export const rideInclude = {
   driver: {
     include: {
       user: person,
+      _count: { select: { rides: { where: { status: 'COMPLETED' } } } },
       documents: { where: { type: 'PROFILE_PHOTO', status: 'APPROVED', supersededAt: null }, select: { id: true }, take: 1 },
     },
   },
@@ -88,6 +89,7 @@ export class RideViews {
       passenger: this.person(ride.passenger),
       driver: ride.driver && {
         ...this.person(ride.driver.user),
+        completedRides: ride.driver._count.rides,
         photoUrl: ride.driver.documents[0] ? this.media.photoUrl(ride.driver.documents[0].id) : null,
       },
       vehicle: ride.vehicle && {
@@ -101,6 +103,7 @@ export class RideViews {
       freeCancelUntil: ride.status === 'ACCEPTED' && ride.acceptedAt ? new Date(ride.acceptedAt.getTime() + FREE_CANCEL_MS).toISOString() : null,
       boardingCode: viewer.kind === 'passenger' && waiting ? ride.boardingCode : null,
       needsBoardingCode: waiting && ride.boardingCode !== null,
+      scheduledFor: iso(ride.scheduledFor),
       requestedAt: ride.requestedAt.toISOString(),
       acceptedAt: iso(ride.acceptedAt),
       arrivedAt: iso(ride.arrivedAt),
@@ -115,6 +118,7 @@ export class RideViews {
       id: offer.id,
       rideId: ride.id,
       expiresAt: offer.expiresAt.toISOString(),
+      scheduledFor: ride.scheduledFor?.toISOString() ?? null,
       category: ride.category,
       ...this.places(ride),
       distanceM: ride.distanceM,

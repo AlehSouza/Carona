@@ -57,7 +57,7 @@ async function main() {
     where: { email: 'passageiro@demo.carona' }, update: {},
     create: { name: 'Lia Monteiro (demo)', email: 'passageiro@demo.carona', passwordHash, isDemo: true, paymentMethods: { create: [
       { type: 'PIX', isDefault: true },
-      { type: 'CARD', brand: 'Visa', last4: '4242', holder: 'LIA DEMO', expMonth: 12, expYear: 2030, token: `sim_${randomUUID()}` },
+      { type: 'CARD', brand: 'Visa', last4: '4242', country: 'BR', expMonth: 12, expYear: 2030, token: `sim_${randomUUID()}` },
       { type: 'CASH' },
     ] } },
     include: { paymentMethods: true },

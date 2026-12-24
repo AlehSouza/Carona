@@ -1,6 +1,6 @@
 import type {
   CategoryCode, CouponType, DocumentType, DriverStatus, EmergencyStatus, PaymentMethodType, PaymentStatus, ReviewStatus,
-  RideStatus, RoadAlertType, Role, TicketCategory, TicketStatus, UserStatus, VehicleType,
+  ReservationStatus, RideStatus, RoadAlertType, Role, TicketCategory, TicketStatus, UserStatus, VehicleType,
 } from './enums.js';
 import type { LatLng } from './geo.js';
 
@@ -57,6 +57,8 @@ export interface PersonView {
   id: string; name: string;
   /** Caminho assinado e temporário da foto aprovada. */
   photoUrl?: string | null;
+  /** Corridas concluídas. Só vem no motorista. */
+  completedRides?: number;
   ratingAvg: number | null; ratingCount: number;
 }
 export interface TrackingView {
@@ -81,6 +83,8 @@ export interface RideView {
   freeCancelUntil: string | null;
   /** Só o passageiro vê o código. O motorista sabe apenas que precisa pedir. */
   boardingCode: string | null; needsBoardingCode: boolean;
+  /** Horário combinado, quando a corrida veio de uma reserva. */
+  scheduledFor: string | null;
   requestedAt: string; acceptedAt: string | null; arrivedAt: string | null; startedAt: string | null; completedAt: string | null; cancelledAt: string | null;
 }
 /** O que vê quem abre o link de acompanhar: sem telefone, sobrenome nem valor. */
@@ -99,10 +103,16 @@ export interface OfferView {
   id: string; rideId: string; expiresAt: string; category: { code: CategoryCode; name: string };
   origin: PlaceView; destination: PlaceView; distanceM: number; durationS: number; polyline: string;
   pickupDistanceM: number; pickupEtaS: number; fareCents: number; earningCents: number;
-  paymentType: PaymentMethodType; passenger: PersonView;
+  paymentType: PaymentMethodType; passenger: PersonView; scheduledFor: string | null;
+}
+export interface ReservationView {
+  id: string; status: ReservationStatus; scheduledFor: string; category: { code: CategoryCode; name: string };
+  origin: PlaceView; destination: PlaceView; distanceM: number; durationS: number; fareCents: number; paymentMethod: { type: PaymentMethodType; label: string };
+  /** Corrida criada quando chegou a hora. */
+  rideId: string | null; failureReason: string | null;
 }
 export interface MessageView { id: string; rideId: string; senderId: string; body: string; clientId: string; createdAt: string }
-export interface PaymentMethodView { id: string; type: PaymentMethodType; label: string; brand: string | null; last4: string | null; isDefault: boolean }
+export interface PaymentMethodView { id: string; type: PaymentMethodType; label: string; brand: string | null; last4: string | null; /** País emissor do cartão, em código ISO. */ country: string | null; isDefault: boolean }
 export interface CouponView {
   id: string; code: string; description: string; type: CouponType; value: number; maxDiscountCents: number | null; minFareCents: number; expiresAt: string;
 }

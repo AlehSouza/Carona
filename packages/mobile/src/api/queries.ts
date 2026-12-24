@@ -8,6 +8,8 @@ export const keys = {
   activeRide: ['ride', 'active'] as const,
   ride: (id: string) => ['ride', id] as const,
   rides: ['rides'] as const,
+  reservations: ['reservations'] as const,
+  categories: ['categories'] as const,
   messages: (rideId: string) => ['messages', rideId] as const,
   tickets: ['tickets'] as const,
   ticket: (id: string) => ['tickets', id] as const,

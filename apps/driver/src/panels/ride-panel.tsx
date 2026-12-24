@@ -1,5 +1,5 @@
 import { api, ApiError, Avatar, Button, callPhone, Dialog, errorMessage, IconButton, MapPanel, navigateTo, navigateWithWaze, Notice, RatingText, ReasonDialog, RoutePlaces, Field, Row, RowGroup, ShareRideButton, Text, toast, useUnreadCount } from '@carona/mobile';
-import { firstName, formatDistance, formatDuration, formatMoney, formatRating, type RideView } from '@carona/shared';
+import { firstName, formatDistance, formatDuration, formatMoney, formatRating, formatTime, type RideView } from '@carona/shared';
 import { useRouter } from 'expo-router';
 import { Map, MessageCircle, Navigation, Phone, TrafficCone } from 'lucide-react-native';
 import { useState } from 'react';
@@ -18,7 +18,7 @@ export function DriverRidePanel({ ride, onChange, onRefresh, onHeight }: { ride:
   const name = firstName(ride.passenger.name);
   const left = ride.tracking?.remainingM != null ? `${formatDistance(ride.tracking.remainingM)}, ${formatDuration(ride.tracking.etaS ?? 0)}` : null;
   const step = {
-    ACCEPTED: { title: `Busque ${name}`, detail: left ? `${left} até o embarque` : 'A caminho do embarque', action: 'Cheguei ao embarque', path: 'arrive' },
+    ACCEPTED: { title: `Busque ${name}`, detail: ride.scheduledFor ? `Reserva para as ${formatTime(ride.scheduledFor)}${left ? `, ${left}` : ''}` : left ? `${left} até o embarque` : 'A caminho do embarque', action: 'Cheguei ao embarque', path: 'arrive' },
     ARRIVED: { title: `Aguarde ${name}`, detail: 'Confirme o nome antes de sair.', action: 'Iniciar viagem', path: 'start' },
     IN_PROGRESS: { title: `Leve ${name} ao destino`, detail: left ? `Faltam ${left}` : 'Em viagem', action: 'Finalizar viagem', path: 'complete' },
   }[ride.status as string];

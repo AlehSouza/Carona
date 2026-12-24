@@ -1,5 +1,5 @@
-import { api, ApiError, Button, errorMessage, MapPanel, RatingText, RoutePlaces, Text, toast, useTheme } from '@carona/mobile';
-import { firstName, formatDistance, formatDuration, formatMoney, formatRating, type OfferView, PAYMENT_TYPE_LABEL, type RideView } from '@carona/shared';
+import { api, ApiError, Button, errorMessage, MapPanel, Notice, RatingText, RoutePlaces, Text, toast, useTheme } from '@carona/mobile';
+import { firstName, formatDistance, formatDuration, formatMoney, formatRating, formatTime, type OfferView, PAYMENT_TYPE_LABEL, type RideView } from '@carona/shared';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Vibration, View } from 'react-native';
@@ -57,6 +57,7 @@ export function OfferPanel({ offer, onAccepted, onClosed, onHeight }: { offer: O
         <View style={{ flex: 1 }}><Text variant="small" color="muted">Até o passageiro</Text><Text variant="strong">{formatDistance(offer.pickupDistanceM)}, {formatDuration(offer.pickupEtaS)}</Text></View>
         <View style={{ flex: 1 }}><Text variant="small" color="muted">Viagem</Text><Text variant="strong">{formatDistance(offer.distanceM)}, {formatDuration(offer.durationS)}</Text></View>
       </View>
+      {offer.scheduledFor && <Notice tone="info">Reserva: o passageiro sai às {formatTime(offer.scheduledFor)}.</Notice>}
       <RoutePlaces origin={offer.origin} destination={offer.destination} />
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Text variant="small" color="muted">{firstName(offer.passenger.name)}</Text><RatingText value={formatRating(offer.passenger.ratingAvg)} /></View>
     </MapPanel>

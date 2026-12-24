@@ -142,6 +142,8 @@ html,body,#map{margin:0;height:100%;width:100%;overflow:hidden;background:var(--
 .mk-label{position:absolute;bottom:calc(100% + 9px);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;background:#141414;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:9px;box-shadow:0 3px 10px rgba(6,24,28,.25)}
 .maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,.6);border-radius:6px 0 0 0;padding:1px 6px}
 .dark .maplibregl-ctrl.maplibregl-ctrl-attrib,.dark .maplibregl-ctrl-attrib a{background:rgba(0,0,0,.6);color:#A8A8A8}
+.mk-tag{z-index:3}
+.mk-tag .mk-label{position:static;display:block}
 .dark .mk-label{background:#F5F5F5;color:#121212}
 `;
 

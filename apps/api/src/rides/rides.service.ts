@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
-  ACTIVE_RIDE_STATUSES, calculateFare, type CategoryCode, distanceMeters, DRIVER_BUSY_STATUSES, type LatLng, type LocationUpdate, type MessageView,
+  ACTIVE_RIDE_STATUSES, calculateFare, type CategoryCode, type CategoryView, distanceMeters, DRIVER_BUSY_STATUSES, type LatLng, type LocationUpdate, type MessageView,
   type OfferView, type Page, type PlaceInput, type QuoteView, type RideView,
 } from '@carona/shared';
 import { CryptoService } from '../common/crypto.service.js';
@@ -10,7 +10,7 @@ import { isUniqueViolation, PrismaService } from '../common/prisma.service.js';
 import { RedisService } from '../common/redis.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { LocationService } from '../drivers/location.service.js';
-import type { Message, Ride } from '../generated/prisma/client.js';
+import type { Message, Reservation, Ride } from '../generated/prisma/client.js';
 import { GeoService } from '../geo/geo.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
@@ -66,6 +66,10 @@ export class RidesService {
     };
     await this.redis.setJson(quoteKey(userId, quote.id), quote, QUOTE_TTL_S);
     return quote;
+  }
+
+  categories(): Promise<CategoryView[]> {
+    return this.prisma.rideCategory.findMany({ where: { active: true }, orderBy: { sortOrder: 'asc' }, select: { code: true, name: true, description: true, seats: true, vehicleType: true } });
   }
 
   async getQuote(userId: string, quoteId: string): Promise<QuoteView> {
@@ -133,6 +137,31 @@ export class RidesService {
     await this.dispatch.enqueue(rideId);
     this.realtime.toAdmins('admin:ride', { id: rideId });
     return this.getForPassenger(userId, rideId);
+  }
+
+  /** Chegou a hora de uma reserva: a chave é o id dela, então repetir a chamada não cria outra corrida. */
+  async createFromReservation(r: Reservation, paymentMethodId: string): Promise<string> {
+    const key = { passengerId_idempotencyKey: { passengerId: r.passengerId, idempotencyKey: r.id } };
+    const repeated = await this.prisma.ride.findUnique({ where: key, select: { id: true } });
+    if (repeated) return repeated.id;
+    await this.payments.assertNoDebt(r.passengerId);
+    const passenger = await this.prisma.user.findUniqueOrThrow({ where: { id: r.passengerId }, select: { boardingCode: true } });
+    try {
+      const { originLat, originLng, originLabel, originAddress, destLat, destLng, destLabel, destAddress, distanceM, durationS, polyline, fareCents, commissionBps, categoryCode, passengerId, scheduledFor } = r;
+      const { id } = await this.prisma.ride.create({
+        data: {
+          originLat, originLng, originLabel, originAddress, destLat, destLng, destLabel, destAddress, distanceM, durationS, polyline, fareCents, commissionBps, categoryCode, passengerId, scheduledFor,
+          paymentMethodId, idempotencyKey: r.id, boardingCode: passenger.boardingCode ? this.crypto.randomCode().slice(0, 4) : null,
+          events: { create: { toStatus: 'SEARCHING', actor: 'SYSTEM', note: 'Reserva' } },
+        },
+      });
+      await this.state.broadcast(id);
+      await this.dispatch.enqueue(id);
+      return id;
+    } catch (e) {
+      if (isUniqueViolation(e)) throw conflict('ACTIVE_RIDE', 'Você estava em outra corrida no horário da reserva.');
+      throw e;
+    }
   }
 
   async cancelByPassenger(userId: string, rideId: string, reason: string): Promise<RideView> {

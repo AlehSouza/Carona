@@ -32,6 +32,7 @@ import { DriverRidesController } from './rides/driver-rides.controller.js';
 import { RideStateService } from './rides/ride-state.service.js';
 import { RideViews } from './rides/ride-views.service.js';
 import { RidesController } from './rides/rides.controller.js';
+import { ReservationsService } from './rides/reservations.service.js';
 import { RidesService } from './rides/rides.service.js';
 import { TrackingService } from './rides/tracking.service.js';
 import { RoadAlertsController } from './road-alerts/road-alerts.controller.js';
@@ -71,8 +72,8 @@ export class PaymentsModule {}
 @Module({
   imports: [PlatformModule, PaymentsModule, BullModule.registerQueue({ name: DISPATCH_QUEUE })],
   controllers: [RidesController, DriverRidesController, CouponsController],
-  providers: [RidesService, RideStateService, RideViews, TrackingService, DispatchService, DispatchProcessor, RealtimeGateway],
-  exports: [RidesService, RideViews],
+  providers: [RidesService, ReservationsService, RideStateService, RideViews, TrackingService, DispatchService, DispatchProcessor, RealtimeGateway],
+  exports: [RidesService, ReservationsService, RideViews],
 })
 export class RidesModule {}
 
