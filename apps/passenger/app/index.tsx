@@ -1,4 +1,4 @@
-import { Avatar, IconButton, type MapCamera, type MapMarker, MapView, Notice, PANEL_WIDTH, useConnected, useIsWide, useLocation, useSession, useTheme } from '@carona/mobile';
+import { Avatar, EmergencyButton, IconButton, type MapCamera, type MapMarker, MapView, Notice, PANEL_WIDTH, RoadAlertButton, RoadAlertLayer, useConnected, useIsWide, useLocation, useRoadAlerts, useSession, useTheme } from '@carona/mobile';
 import { decodePolyline, type LatLng } from '@carona/shared';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, LocateFixed } from 'lucide-react-native';
@@ -69,23 +69,33 @@ export default function Home() {
       if (focus) points = [at(focus)];
       key = `idle-${focus ? 'fix' : 'none'}`;
     }
-    if (!shown) nearby.data?.forEach((d, i) => markers.push({ id: `near-${i}`, kind: d.type === 'MOTO' ? 'moto' : 'car', lat: d.lat, lng: d.lng, heading: d.heading ?? (i * 67) % 360 }));
+    if (!shown) nearby.data?.forEach((d) => markers.push({ id: `near-${d.id}`, kind: d.type === 'MOTO' ? 'moto' : 'car', lat: d.lat, lng: d.lng, heading: d.heading ?? parseInt(d.id.slice(0, 4), 16) % 360 }));
     const camera: MapCamera | undefined = points.length ? { key: `${key}-${recenter}-${Math.round(panelHeight / 16)}-${wide}`, points, zoom: 15.2 } : undefined;
     return { markers, route, camera };
   }, [phase, finished, ride, origin, destination, quote.data, position, nearby.data, recenter, panelHeight, wide]);
 
-  const scene = useMemo(() => ({ markers, route, camera, padding: { bottom: panelHeight, left: wide ? PANEL_WIDTH + 24 : 0, top: insets.top + 48 } }), [markers, route, camera, panelHeight, wide, insets.top]);
+  // Em viagem, o aviso sai do lugar do carro. Fora dela, do GPS ou do embarque escolhido.
+  const inCar = phase === 'ride' && ride?.status === 'IN_PROGRESS' ? (ride.tracking?.position ?? null) : null;
+  const road = useRoadAlerts({ at: inCar ?? position ?? origin, moving: inCar !== null, route });
+  const place = inCar || position ? 'O alerta fica no lugar onde você está agora.' : origin ? `Sem GPS, o alerta fica no embarque escolhido: ${origin.label}.` : null;
+  const hasNext = road.next !== null;
+  const scene = useMemo(() => ({ markers: [...road.markers, ...markers], route, camera, padding: { bottom: panelHeight, left: wide ? PANEL_WIDTH + 24 : 0, top: insets.top + (hasNext ? 128 : 48) } }), [road.markers, hasNext, markers, route, camera, panelHeight, wide, insets.top]);
 
   return (
     <View style={{ flex: 1 }}>
-      <MapView scene={scene} />
+      <MapView scene={scene} onMarker={road.select} />
       <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 14, left: 18, right: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         {phase === 'quote' ? <IconButton icon={ArrowLeft} label="Voltar" onPress={reset} floating /> : (
           <Pressable accessibilityRole="button" accessibilityLabel="Sua conta" onPress={() => router.push('/profile')} style={{ borderRadius: 26, borderWidth: 3, borderColor: t.surface, boxShadow: t.shadow }}><Avatar name={user?.name ?? ''} size={46} /></Pressable>
         )}
         {!connected && <View style={{ flexShrink: 1 }}><Notice>Sem conexão. Tentando de novo…</Notice></View>}
-        <IconButton icon={LocateFixed} label="Centralizar o mapa" onPress={() => setRecenter((n) => n + 1)} floating />
+        <View style={{ gap: 10 }}>
+          <IconButton icon={LocateFixed} label="Centralizar o mapa" onPress={() => setRecenter((n) => n + 1)} floating />
+          <RoadAlertButton road={road} />
+          {phase === 'ride' && ride && ride.status !== 'SEARCHING' && <EmergencyButton ride={ride} at={inCar ?? position} />}
+        </View>
       </View>
+      <RoadAlertLayer road={road} top={insets.top + 76} place={place} />
       {phase === 'finished' && finished ? <FinishedPanel ride={finished} onClose={() => { set({ finished: null }); reset(); }} onRetry={() => set({ finished: null, origin: finished.origin, destination: finished.destination })} onHeight={setPanelHeight} />
         : phase === 'ride' && ride ? <RidePanel ride={ride} onHeight={setPanelHeight} />
         : phase === 'quote' ? <QuotePanel quote={quote} onHeight={setPanelHeight} />

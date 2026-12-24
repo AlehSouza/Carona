@@ -49,6 +49,7 @@ export class RideViews {
 
   async view(ride: RideRecord, viewer: Viewer): Promise<RideView> {
     const active = ride.status === 'ACCEPTED' || ride.status === 'ARRIVED' || ride.status === 'IN_PROGRESS';
+    const waiting = ride.status === 'ACCEPTED' || ride.status === 'ARRIVED';
     const split = splitFare(ride.fareCents, ride.discountCents, ride.commissionBps);
     const cancelled = ride.status === 'CANCELLED';
     const totalCents = cancelled ? ride.cancellationFeeCents : split.chargeCents;
@@ -98,6 +99,8 @@ export class RideViews {
       cancelledBy: ride.cancelledBy,
       contactPhone: active ? (other?.phone ?? null) : null,
       freeCancelUntil: ride.status === 'ACCEPTED' && ride.acceptedAt ? new Date(ride.acceptedAt.getTime() + FREE_CANCEL_MS).toISOString() : null,
+      boardingCode: viewer.kind === 'passenger' && waiting ? ride.boardingCode : null,
+      needsBoardingCode: waiting && ride.boardingCode !== null,
       requestedAt: ride.requestedAt.toISOString(),
       acceptedAt: iso(ride.acceptedAt),
       arrivedAt: iso(ride.arrivedAt),

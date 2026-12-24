@@ -28,7 +28,7 @@ export function ToastHost() {
   const tones = paletteFor({ mode: 'dark', colorBlind });
   const Icon = current.tone === 'success' ? CircleCheck : CircleAlert;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, alignItems: 'center', zIndex: 50 }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, alignItems: 'center', zIndex: 10_000 }}>
       <Animated.View key={current.id} entering={FadeInUp.duration(220)} exiting={FadeOutUp.duration(160)} style={{ maxWidth: 480 }}>
         <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => useToast.setState({ current: null })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tones.sunken, borderRadius: radius.medium, paddingHorizontal: 16, paddingVertical: 13, boxShadow: t.shadow }}>
           <Icon size={20} color={current.tone === 'success' ? tones.success : tones.danger} />

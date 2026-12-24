@@ -1,4 +1,4 @@
-import { api, keys, useSocketEvent } from '@carona/mobile';
+import { api, keepNewestTracking, keys, useSocketEvent, withTracking } from '@carona/mobile';
 import type { DriverMeView, EarningsView, OfferView, RatingView, RideView } from '@carona/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
@@ -17,7 +17,7 @@ export function useDriver() {
 
 export function useCurrent(enabled: boolean) {
   const client = useQueryClient();
-  const query = useQuery({ queryKey: keys.driverCurrent, enabled, queryFn: () => api<Current>('GET', '/driver/current'), refetchInterval: 15_000 });
+  const query = useQuery({ queryKey: keys.driverCurrent, enabled, queryFn: async () => { const c = await api<Current>('GET', '/driver/current'); return { ...c, ride: c.ride && keepNewestTracking(c.ride, client.getQueryData<Current>(keys.driverCurrent)?.ride) }; }, refetchInterval: 15_000 });
   const patch = (fn: (c: Current) => Current) => client.setQueryData<Current>(keys.driverCurrent, (c) => fn(c ?? { ride: null, offer: null }));
   useSocketEvent('offer:new', (offer) => patch((c) => ({ ...c, offer })));
   useSocketEvent('offer:closed', ({ offerId }) => patch((c) => (c.offer?.id === offerId ? { ...c, offer: null } : c)));
@@ -26,14 +26,14 @@ export function useCurrent(enabled: boolean) {
     if (ride.driverEarningCents === undefined) return;
     const over = ride.status === 'COMPLETED' || ride.status === 'CANCELLED';
     if (over && client.getQueryData<Current>(keys.driverCurrent)?.ride?.id !== ride.id) return;
-    patch(() => ({ offer: null, ride: over ? null : ride }));
+    patch((c) => ({ offer: null, ride: over ? null : keepNewestTracking(ride, c.ride) }));
     if (over) {
       useFinished.setState({ ride });
       void client.invalidateQueries({ queryKey: ['earnings'] });
       void client.invalidateQueries({ queryKey: keys.rides });
     }
   });
-  useSocketEvent('ride:tracking', ({ rideId, tracking }) => patch((c) => (c.ride?.id === rideId ? { ...c, ride: { ...c.ride, tracking } } : c)));
+  useSocketEvent('ride:tracking', ({ rideId, tracking }) => patch((c) => (c.ride?.id === rideId ? { ...c, ride: withTracking(c.ride, tracking) } : c)));
   return { ...query, patch };
 }
 

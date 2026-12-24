@@ -19,7 +19,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const socket: Socket<ServerEvents> = io(url, { transports: ['websocket'], auth: (cb) => { boot().then((b) => cb({ token: b.token, channel: 'admin' }), () => cb({})); } });
     let retry: ReturnType<typeof setTimeout> | undefined;
     let pending: ReturnType<typeof setTimeout> | undefined;
-    socket.on('connect', () => { setConnected(true); void client.invalidateQueries({ queryKey: ['admin', 'live'] }); });
+    socket.on('connect', () => { setConnected(true); void client.invalidateQueries({ queryKey: ['admin', 'live'] }); void client.invalidateQueries({ queryKey: ['admin', 'emergencies'] }); });
     socket.on('disconnect', () => setConnected(false));
     // Recusa do servidor não é reconectada sozinha pelo Socket.IO.
     socket.on('connect_error', () => { if (!socket.active) retry = setTimeout(() => socket.connect(), 5000); });
@@ -27,6 +27,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       // Várias mudanças seguidas viram uma só atualização.
       pending ??= setTimeout(() => { pending = undefined; for (const k of ['live', 'overview', 'rides']) void client.invalidateQueries({ queryKey: ['admin', k] }); }, 400);
     });
+    socket.on('admin:emergency', () => void client.invalidateQueries({ queryKey: ['admin', 'emergencies'] }));
+    const alerts = () => void client.invalidateQueries({ queryKey: ['admin', 'live'] });
+    socket.on('alert:updated', alerts);
+    socket.on('alert:removed', alerts);
     socket.on('admin:driver-location', ({ id, lat, lng, heading }) => {
       const live = client.getQueryData<AdminLiveView>(['admin', 'live']);
       if (live && !live.drivers.some((d) => d.id === id)) void client.invalidateQueries({ queryKey: ['admin', 'live'] });

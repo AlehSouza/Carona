@@ -1,13 +1,11 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from '@nestjs/common';
 import {
-  cancelRideSchema, createRideSchema, idempotencyKeySchema, latLngSchema, messageSchema, pageSchema, type PageQuery, quoteSchema, ratingSchema, retryPaymentSchema,
+  cancelRideSchema, createRideSchema, idempotencyKeySchema, messageSchema, pageSchema, type PageQuery, quoteSchema, ratingSchema, retryPaymentSchema,
 } from '@carona/shared';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../common/auth.guard.js';
-import { uuidParam, zod } from '../common/zod.pipe.js';
+import { pointQuery, uuidParam, zod } from '../common/zod.pipe.js';
 import { RidesService } from './rides.service.js';
-
-const pointQuery = z.object({ lat: z.coerce.number(), lng: z.coerce.number() }).pipe(latLngSchema);
 
 @Controller()
 export class RidesController {

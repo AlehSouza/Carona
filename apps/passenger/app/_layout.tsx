@@ -27,6 +27,7 @@ function Navigation() {
         <Stack.Screen name="coupons" />
         <Stack.Screen name="profile/index" />
         <Stack.Screen name="profile/appearance" />
+        <Stack.Screen name="profile/safety" />
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="profile/phone" />
         <Stack.Screen name="profile/password" />
@@ -34,6 +35,7 @@ function Navigation() {
         <Stack.Screen name="support/new" />
         <Stack.Screen name="support/[id]" />
       </Stack.Protected>
+      <Stack.Screen name="acompanhar/[token]" />
       <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="welcome" />
         <Stack.Screen name="login" />

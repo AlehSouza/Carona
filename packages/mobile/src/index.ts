@@ -14,4 +14,7 @@ export * from './screens/auth';
 export * from './screens/chat';
 export * from './screens/profile';
 export * from './screens/support';
+export * from './screens/road-alerts';
+export * from './screens/safety';
+export * from './screens/shared-ride';
 export * from './screens/ride-parts';

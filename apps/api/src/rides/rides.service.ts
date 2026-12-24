@@ -4,6 +4,7 @@ import {
   ACTIVE_RIDE_STATUSES, calculateFare, type CategoryCode, distanceMeters, DRIVER_BUSY_STATUSES, type LatLng, type LocationUpdate, type MessageView,
   type OfferView, type Page, type PlaceInput, type QuoteView, type RideView,
 } from '@carona/shared';
+import { CryptoService } from '../common/crypto.service.js';
 import { AppError, conflict, forbidden, notFound } from '../common/errors.js';
 import { isUniqueViolation, PrismaService } from '../common/prisma.service.js';
 import { RedisService } from '../common/redis.service.js';
@@ -21,6 +22,8 @@ import { TrackingService } from './tracking.service.js';
 const QUOTE_TTL_S = 600;
 const MIN_TRIP_M = 200;
 const MAX_TRIP_M = 150_000;
+const CODE_TRIES = 5;
+const CODE_WINDOW_S = 300;
 const NEARBY_RADIUS_M = 5000;
 export const CANCELLATION_FEE_CENTS = 500;
 
@@ -38,6 +41,7 @@ export class RidesService {
     private readonly views: RideViews,
     private readonly tracking: TrackingService,
     private readonly realtime: RealtimeService,
+    private readonly crypto: CryptoService,
   ) {}
 
   // ---------- Passageiro ----------
@@ -73,9 +77,13 @@ export class RidesService {
   /** Posições arredondadas (cerca de 100 m) e sem identificação: servem só para mostrar movimento no mapa. */
   async nearbyDrivers(point: LatLng, userId: string) {
     const near = await this.availableNear(point, userId);
+    const day = new Date().toISOString().slice(0, 10);
     return near.slice(0, 20).map((d) => ({
-      lat: Math.round(d.location.lat * 1000) / 1000,
-      lng: Math.round(d.location.lng * 1000) / 1000,
+      // Apelido que muda todo dia: o mapa acompanha o mesmo carro sem saber de quem é.
+      id: this.crypto.fingerprint(`nearby:${day}:${d.id}`).slice(0, 12),
+      // Cerca de 10 m: esconde a garagem exata sem fazer o carro saltar de quarteirão.
+      lat: Math.round(d.location.lat * 10_000) / 10_000,
+      lng: Math.round(d.location.lng * 10_000) / 10_000,
       heading: d.location.heading,
       type: d.vehicleType,
     }));
@@ -100,8 +108,10 @@ export class RidesService {
     try {
       rideId = await this.prisma.$transaction(async (tx) => {
         const coupon = input.couponCode ? await this.coupons.reserve(tx, userId, input.couponCode, option.fareCents) : null;
+        const passenger = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { boardingCode: true } });
         const ride = await tx.ride.create({
           data: {
+            boardingCode: passenger.boardingCode ? this.crypto.randomCode().slice(0, 4) : null,
             passengerId: userId, idempotencyKey, categoryCode: category.code, commissionBps: category.commissionBps, paymentMethodId: method.id,
             originLat: quote.origin.lat, originLng: quote.origin.lng, originLabel: quote.origin.label, originAddress: quote.origin.address,
             destLat: quote.destination.lat, destLng: quote.destination.lng, destLabel: quote.destination.label, destAddress: quote.destination.address,
@@ -238,13 +248,24 @@ export class RidesService {
     return this.getForDriver(driverId, rideId);
   }
 
-  async start(driverId: string, rideId: string): Promise<RideView> {
+  async start(driverId: string, rideId: string, code?: string): Promise<RideView> {
     const ride = await this.ownRide(rideId, { driverId });
     if (ride.status !== 'IN_PROGRESS') {
+      if (ride.status === 'ARRIVED' && ride.boardingCode) await this.checkBoardingCode(ride.id, ride.boardingCode, code);
       await this.prisma.$transaction((tx) => this.state.apply(tx, { rideId, action: 'START', actor: 'DRIVER', actorId: driverId, data: { startedAt: new Date() } }));
       await this.state.broadcast(rideId);
     }
     return this.getForDriver(driverId, rideId);
+  }
+
+  private async checkBoardingCode(rideId: string, expected: string, code?: string) {
+    if (!code) throw new AppError('BOARDING_CODE_REQUIRED', 'Peça o código de embarque ao passageiro.', 422);
+    const key = `ride:${rideId}:code-tries`;
+    const tries = await this.redis.client.incr(key);
+    if (tries === 1) await this.redis.client.expire(key, CODE_WINDOW_S);
+    if (tries > CODE_TRIES) throw new AppError('TOO_MANY_TRIES', 'Muitas tentativas. Espere alguns minutos e confira o código com o passageiro.', 429);
+    if (!this.crypto.equals(code, expected)) throw new AppError('BOARDING_CODE_INVALID', 'Código errado. Confira com o passageiro.', 422, { code: 'Código errado. Confira com o passageiro.' });
+    await this.redis.client.del(key);
   }
 
   async complete(actor: 'DRIVER' | 'ADMIN', actorId: string, rideId: string) {
@@ -281,13 +302,15 @@ export class RidesService {
     return ride && this.views.view(ride, { kind: 'driver', userId: driverId });
   }
 
-  async updateLocation(driverId: string, update: LocationUpdate) {
+  /** `source` é a conexão que envia. Com o app aberto em dois aparelhos, só um move o carro. */
+  async updateLocation(driverId: string, update: LocationUpdate, source: string) {
     const driver = await this.prisma.driverProfile.findUnique({
       where: { userId: driverId },
       select: { online: true, rides: { where: { status: { in: [...DRIVER_BUSY_STATUSES] } } } },
     });
     const ride = driver?.rides[0];
     if (!driver || (!driver.online && !ride)) throw conflict('OFFLINE', 'Fique disponível para enviar sua localização.');
+    if (!(await this.locations.claim(driverId, source))) throw conflict('OTHER_DEVICE', 'Sua localização está vindo de outro aparelho.');
     const loc = await this.locations.set(driverId, update);
     this.realtime.toAdmins('admin:driver-location', { id: driverId, lat: loc.lat, lng: loc.lng, heading: loc.heading });
     if (!ride) return;

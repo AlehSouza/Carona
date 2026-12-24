@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import {
-  cancelRideSchema, CATEGORY_CODES, categoryUpdateSchema, couponSchema, type CouponInput, driverStatusSchema, pageSchema, type PageQuery, periodSchema, reviewSchema, TICKET_STATUSES, ticketReplySchema, ticketStatusSchema, userStatusSchema, vehicleReviewSchema,
+  cancelRideSchema, CATEGORY_CODES, categoryUpdateSchema, couponSchema, type CouponInput, driverStatusSchema, EMERGENCY_STATUSES, pageSchema, type PageQuery, periodSchema, reviewSchema, TICKET_STATUSES, ticketReplySchema, ticketStatusSchema, userStatusSchema, vehicleReviewSchema,
 } from '@carona/shared';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -8,6 +8,8 @@ import { type AuthUser, CurrentUser, Roles } from '../common/auth.guard.js';
 import { uuidParam, zod } from '../common/zod.pipe.js';
 import { DriversService } from '../drivers/drivers.service.js';
 import { RidesService } from '../rides/rides.service.js';
+import { RoadAlertsService } from '../road-alerts/road-alerts.service.js';
+import { SafetyService } from '../safety/safety.service.js';
 import { SupportService } from '../support/support.service.js';
 import { AdminService } from './admin.service.js';
 
@@ -21,10 +23,23 @@ export class AdminController {
     private readonly drivers: DriversService,
     private readonly rides: RidesService,
     private readonly support: SupportService,
+    private readonly roadAlerts: RoadAlertsService,
+    private readonly safety: SafetyService,
   ) {}
 
   @Get('overview') overview() { return this.admin.overview(); }
   @Get('live') live() { return this.admin.live(); }
+
+  @Get('emergencies')
+  emergencies(@Query(zod(pageSchema)) q: PageQuery) { return this.safety.list(EMERGENCY_STATUSES.find((s) => s === q.status), q.page, q.pageSize); }
+  @HttpCode(204) @Post('emergencies/:id/resolve')
+  async resolveEmergency(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string, @Body(zod(cancelRideSchema)) body: z.infer<typeof cancelRideSchema>) {
+    await this.safety.resolve(user.id, id, body.reason);
+  }
+  @HttpCode(204) @Post('road-alerts/:id/remove')
+  async removeAlert(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string, @Body(zod(cancelRideSchema)) body: z.infer<typeof cancelRideSchema>) {
+    await this.roadAlerts.removeByAdmin(user.id, id, body.reason);
+  }
 
   @Get('rides') ridesList(@Query(zod(pageSchema)) q: PageQuery) { return this.admin.rides(q); }
   @Get('rides/:id') ride(@Param('id', uuidParam) id: string) { return this.admin.ride(id); }

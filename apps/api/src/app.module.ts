@@ -34,6 +34,10 @@ import { RideViews } from './rides/ride-views.service.js';
 import { RidesController } from './rides/rides.controller.js';
 import { RidesService } from './rides/rides.service.js';
 import { TrackingService } from './rides/tracking.service.js';
+import { RoadAlertsController } from './road-alerts/road-alerts.controller.js';
+import { RoadAlertsService } from './road-alerts/road-alerts.service.js';
+import { SafetyController } from './safety/safety.controller.js';
+import { SafetyService } from './safety/safety.service.js';
 import { MediaController } from './storage/media.controller.js';
 import { MediaService } from './storage/media.service.js';
 import { StorageService } from './storage/storage.service.js';
@@ -75,7 +79,13 @@ export class RidesModule {}
 @Module({ imports: [PlatformModule], controllers: [SupportController], providers: [SupportService], exports: [SupportService] })
 export class SupportModule {}
 
-@Module({ imports: [PlatformModule, DriversModule, RidesModule, SupportModule], controllers: [AdminController], providers: [AdminService] })
+@Module({ imports: [PlatformModule], controllers: [RoadAlertsController], providers: [RoadAlertsService], exports: [RoadAlertsService] })
+export class RoadAlertsModule {}
+
+@Module({ imports: [PlatformModule, RidesModule], controllers: [SafetyController], providers: [SafetyService], exports: [SafetyService] })
+export class SafetyModule {}
+
+@Module({ imports: [PlatformModule, DriversModule, RidesModule, SupportModule, RoadAlertsModule, SafetyModule], controllers: [AdminController], providers: [AdminService] })
 export class AdminModule {}
 
 @Module({
@@ -93,7 +103,7 @@ export class AdminModule {}
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: env.RATE_LIMIT_PER_MINUTE }]),
     BullModule.forRoot({ connection: { url: env.REDIS_URL }, prefix: `${env.REDIS_PREFIX}:bull` }),
     BullModule.registerQueue({ name: MAINTENANCE_QUEUE }),
-    CommonModule, PlatformModule, AccountsModule, DriversModule, PaymentsModule, RidesModule, SupportModule, AdminModule,
+    CommonModule, PlatformModule, AccountsModule, DriversModule, PaymentsModule, RidesModule, SupportModule, RoadAlertsModule, SafetyModule, AdminModule,
   ],
   controllers: [SystemController, MediaController, GeoController],
   providers: [

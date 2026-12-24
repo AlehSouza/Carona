@@ -1,5 +1,5 @@
 import type {
-  DocumentType, DriverStatus, PaymentMethodType, PaymentStatus, ReviewStatus, RideStatus, TicketCategory, TicketStatus, TransactionType,
+  DocumentType, DriverStatus, EmergencyStatus, PaymentMethodType, PaymentStatus, ReviewStatus, RideStatus, RoadAlertType, TicketCategory, TicketStatus, TransactionType,
 } from './enums.js';
 
 export const RIDE_STATUS_LABEL: Record<RideStatus, string> = {
@@ -23,3 +23,9 @@ export const TICKET_CATEGORY_LABEL: Record<TicketCategory, string> = {
   SAFETY: 'Segurança', PAYMENT: 'Pagamento', LOST_ITEM: 'Objeto perdido', BEHAVIOR: 'Denúncia de conduta', APP: 'Problema no app', OTHER: 'Outro assunto',
 };
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = { OPEN: 'Aberto', IN_PROGRESS: 'Em atendimento', RESOLVED: 'Resolvido' };
+export const ROAD_ALERT_LABEL: Record<RoadAlertType, string> = {
+  ACCIDENT: 'Acidente', TRAFFIC: 'Trânsito parado', HAZARD: 'Perigo na via', CLOSURE: 'Via interditada', WORKS: 'Obra na via', FLOOD: 'Alagamento',
+};
+export const EMERGENCY_STATUS_LABEL: Record<EmergencyStatus, string> = { OPEN: 'Aberta', CANCELLED: 'Engano', RESOLVED: 'Encerrada' };
+/** Telefones públicos de emergência no Brasil. */
+export const EMERGENCY_NUMBERS = [{ number: '190', label: 'Polícia Militar' }, { number: '192', label: 'SAMU, ambulância' }, { number: '193', label: 'Bombeiros' }] as const;

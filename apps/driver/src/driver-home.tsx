@@ -1,4 +1,4 @@
-import { api, Avatar, Badge, Button, errorMessage, IconButton, keys, type MapCamera, type MapMarker, MapPanel, MapView, Notice, PANEL_WIDTH, radius, Row, Skeleton, Text, toast, useConnected, useIsWide, useSession, useTheme } from '@carona/mobile';
+import { api, Avatar, Badge, Button, EmergencyButton, errorMessage, IconButton, keys, type MapCamera, type MapMarker, MapPanel, MapView, Notice, PANEL_WIDTH, radius, RoadAlertButton, RoadAlertLayer, Row, Skeleton, Text, toast, useConnected, useIsWide, useRoadAlerts, useSession, useTheme } from '@carona/mobile';
 import { decodePolyline, type DriverMeView, formatMoney, type LatLng } from '@carona/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -26,7 +26,7 @@ export function DriverHome({ driver }: { driver: DriverMeView }) {
   const finished = useFinished((s) => s.ride);
   const ride = current.data?.ride ?? null;
   const offer = driver.online && !ride && !finished ? (current.data?.offer ?? null) : null;
-  const { position, simulated, canSimulate, gps } = useDriverPosition(driver.online || ride !== null, ride);
+  const { position, elsewhere, simulated, canSimulate, gps } = useDriverPosition(current.isSuccess && (driver.online || ride !== null), ride);
   const today = useEarnings('day');
   const [panelHeight, setPanelHeight] = useState(0);
   const [recenter, setRecenter] = useState(0);
@@ -66,20 +66,28 @@ export function DriverHome({ driver }: { driver: DriverMeView }) {
     const camera: MapCamera | undefined = points.length ? { key: `${key}-${recenter}-${Math.round(panelHeight / 16)}-${wide}`, points, zoom: 15.5 } : undefined;
     return { markers, route, camera };
   }, [position, offer, ride, moto, recenter, panelHeight, wide]);
-  const scene = useMemo(() => ({ markers, route, camera, padding: { bottom: panelHeight, left: wide ? PANEL_WIDTH + 24 : 0, top: insets.top + 48 } }), [markers, route, camera, panelHeight, wide, insets.top]);
+  const road = useRoadAlerts({ at: position, moving: driver.online || ride !== null, route });
+  const hasNext = road.next !== null;
+  const scene = useMemo(() => ({ markers: [...road.markers, ...markers], route, camera, padding: { bottom: panelHeight, left: wide ? PANEL_WIDTH + 24 : 0, top: insets.top + (hasNext ? 128 : 48) } }), [road.markers, hasNext, markers, route, camera, panelHeight, wide, insets.top]);
 
   const refresh = () => void current.refetch();
   return (
     <View style={{ flex: 1 }}>
-      <MapView scene={scene} />
+      <MapView scene={scene} onMarker={road.select} />
       <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 14, left: 18, right: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Sua conta" onPress={() => router.push('/profile')} style={{ borderRadius: 26, borderWidth: 3, borderColor: t.surface, boxShadow: t.shadow }}><Avatar name={user?.name ?? ''} size={46} /></Pressable>
         <View style={{ alignItems: 'center', gap: 8, flexShrink: 1 }}>
           {!connected && <Notice>Sem conexão. Tentando de novo…</Notice>}
-          {connected && simulated && <Badge label="GPS simulado" tone="warning" />}
+          {connected && elsewhere && <Notice>Sua localização está vindo de outro aparelho.</Notice>}
+          {connected && !elsewhere && simulated && <Badge label="GPS simulado" tone="warning" />}
         </View>
-        <IconButton icon={LocateFixed} label="Centralizar o mapa" onPress={() => setRecenter((n) => n + 1)} floating />
+        <View style={{ gap: 10 }}>
+          <IconButton icon={LocateFixed} label="Centralizar o mapa" onPress={() => setRecenter((n) => n + 1)} floating />
+          <RoadAlertButton road={road} />
+          {(ride || driver.online) && <EmergencyButton ride={ride} at={position} />}
+        </View>
       </View>
+      <RoadAlertLayer road={road} top={insets.top + 76} place={position && 'O alerta fica no lugar onde você está agora.'} />
       {ride ? <DriverRidePanel ride={ride} onHeight={setPanelHeight} onChange={(r) => current.patch(() => ({ ride: r, offer: null }))} onRefresh={refresh} />
         : finished ? <DriverFinishedPanel ride={finished} onHeight={setPanelHeight} onClose={() => useFinished.setState({ ride: null })} />
         : offer ? <OfferPanel key={offer.id} offer={offer} onHeight={setPanelHeight} onAccepted={(r) => current.patch(() => ({ ride: r, offer: null }))} onClosed={() => current.patch((c) => ({ ...c, offer: null }))} />

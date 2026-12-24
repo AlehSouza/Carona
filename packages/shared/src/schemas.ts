@@ -3,6 +3,7 @@ import {
   CATEGORY_CODES,
   COUPON_TYPES,
   DOCUMENT_TYPES,
+  ROAD_ALERT_TYPES,
   TICKET_CATEGORIES,
   TICKET_STATUSES,
   VEHICLE_TYPES,
@@ -98,6 +99,17 @@ export const locationUpdateSchema = latLngSchema.extend({
   speed: z.number().min(0).max(120).nullish(),
 });
 export type LocationUpdate = z.infer<typeof locationUpdateSchema>;
+
+// ---------- Segurança ----------
+export const MAX_TRUSTED_CONTACTS = 5;
+export const trustedContactSchema = z.object({ name: z.string().trim().min(2, 'Diga o nome.').max(60), phone: phoneSchema });
+export const safetySettingsSchema = z.object({ boardingCode: z.boolean() });
+export const startRideSchema = z.object({ code: z.string().regex(/^\d{4}$/, 'O código tem 4 números.').optional() });
+export const emergencySchema = z.object({ rideId: z.uuid().optional(), location: latLngSchema.optional() });
+
+// ---------- Alertas de trânsito ----------
+export const roadAlertSchema = latLngSchema.extend({ type: z.enum(ROAD_ALERT_TYPES) });
+export const roadAlertVoteSchema = z.object({ present: z.boolean() });
 
 // ---------- Corridas ----------
 export const quoteSchema = z.object({ origin: placeSchema, destination: placeSchema });

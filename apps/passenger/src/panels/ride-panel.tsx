@@ -1,4 +1,4 @@
-import { api, Avatar, Button, callPhone, IconButton, keys, MapPanel, RatingText, ReasonDialog, RoutePlaces, Text, toast, useTheme, useUnreadCount, radius } from '@carona/mobile';
+import { api, Avatar, Button, callPhone, IconButton, keys, MapPanel, RatingText, ReasonDialog, RoutePlaces, ShareRideButton, Text, toast, useTheme, useUnreadCount, radius } from '@carona/mobile';
 import { firstName, formatDistance, formatDuration, formatMoney, formatPlate, formatRating, formatTime, type RideView } from '@carona/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -29,9 +29,12 @@ export function RidePanel({ ride, onHeight }: { ride: RideView; onHeight: (h: nu
   const charged = ride.status === 'ARRIVED' || (ride.freeCancelUntil !== null && Date.parse(ride.freeCancelUntil) < now);
   return (
     <MapPanel contentKey={ride.status} onHeight={onHeight}>
-      <View accessibilityLiveRegion="polite" style={{ gap: 3 }}>
-        <Text variant="title" accessibilityRole="header">{headline}</Text>
-        <Text color="muted">{detail}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View accessibilityLiveRegion="polite" style={{ flex: 1, gap: 3 }}>
+          <Text variant="title" accessibilityRole="header">{headline}</Text>
+          <Text color="muted">{detail}</Text>
+        </View>
+        {ride.status !== 'SEARCHING' && <ShareRideButton ride={ride} />}
       </View>
       {ride.status === 'SEARCHING' ? <SearchBar /> : driver && vehicle && (
         <>
@@ -46,6 +49,12 @@ export function RidePanel({ ride, onHeight }: { ride: RideView; onHeight: (h: nu
             <View accessibilityLabel={`Placa ${vehicle.plate}`} style={{ borderWidth: 2, borderColor: t.ink, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 4, backgroundColor: t.surface }}><Text variant="heading" style={{ letterSpacing: 1.2 }}>{formatPlate(vehicle.plate)}</Text></View>
           </View>
         </>
+      )}
+      {ride.boardingCode && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: t.primarySoft, borderRadius: radius.medium, padding: 14 }}>
+          <View style={{ flex: 1 }}><Text variant="strong">Código de embarque</Text><Text variant="small" color="muted">Confira a placa antes de dizer ao motorista.</Text></View>
+          <Text variant="title" accessibilityLabel={`Código ${ride.boardingCode.split('').join(' ')}`} style={{ letterSpacing: 4 }}>{ride.boardingCode}</Text>
+        </View>
       )}
       <RoutePlaces origin={ride.origin} destination={ride.destination} compact />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>

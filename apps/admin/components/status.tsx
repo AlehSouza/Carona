@@ -1,4 +1,4 @@
-import { DRIVER_STATUS_LABEL, type DriverStatus, PAYMENT_STATUS_LABEL, type PaymentStatus, REVIEW_STATUS_LABEL, type ReviewStatus, RIDE_STATUS_LABEL, type RideStatus, TICKET_STATUS_LABEL, type TicketStatus } from '@carona/shared';
+import { DRIVER_STATUS_LABEL, type DriverStatus, EMERGENCY_STATUS_LABEL, type EmergencyStatus, PAYMENT_STATUS_LABEL, type PaymentStatus, REVIEW_STATUS_LABEL, type ReviewStatus, RIDE_STATUS_LABEL, type RideStatus, TICKET_STATUS_LABEL, type TicketStatus } from '@carona/shared';
 import { Badge, type Tone } from './ui/display';
 
 const RIDE: Record<RideStatus, Tone> = { SEARCHING: 'warning', ACCEPTED: 'info', ARRIVED: 'info', IN_PROGRESS: 'info', COMPLETED: 'success', CANCELLED: 'danger', NO_DRIVERS: 'neutral' };
@@ -11,6 +11,8 @@ export const DriverBadge = ({ status }: { status: DriverStatus }) => <Badge tone
 export const ReviewBadge = ({ status }: { status: ReviewStatus }) => <Badge tone={REVIEW[status]}>{REVIEW_STATUS_LABEL[status]}</Badge>;
 export const TicketBadge = ({ status }: { status: TicketStatus }) => <Badge tone={TICKET[status]}>{TICKET_STATUS_LABEL[status]}</Badge>;
 export const PaymentBadge = ({ status }: { status: PaymentStatus }) => <Badge tone={PAYMENT[status]}>{PAYMENT_STATUS_LABEL[status]}</Badge>;
+const EMERGENCY: Record<EmergencyStatus, Tone> = { OPEN: 'danger', CANCELLED: 'neutral', RESOLVED: 'success' };
+export const EmergencyBadge = ({ status }: { status: EmergencyStatus }) => <Badge tone={EMERGENCY[status]}>{EMERGENCY_STATUS_LABEL[status]}</Badge>;
 export const options = <T extends string>(labels: Record<T, string>) => (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }));
 
 export function Person({ name, detail, demo }: { name: string; detail?: string | null; demo?: boolean }) {

@@ -31,6 +31,7 @@ export class SystemController {
   config(): PublicConfigView {
     const google = { web: env.GOOGLE_CLIENT_ID_WEB, ios: env.GOOGLE_CLIENT_ID_IOS, android: env.GOOGLE_CLIENT_ID_ANDROID };
     return {
+      webUrl: env.PUBLIC_WEB_URL ?? null,
       demoMode: env.DEMO_MODE,
       paymentsSimulated: true,
       googleClientIds: Object.values(google).some(Boolean) ? google : null,

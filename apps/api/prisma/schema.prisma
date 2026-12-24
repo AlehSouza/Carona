@@ -117,6 +117,21 @@ enum TicketCategory {
   OTHER
 }
 
+enum EmergencyStatus {
+  OPEN
+  CANCELLED
+  RESOLVED
+}
+
+enum RoadAlertType {
+  ACCIDENT
+  TRAFFIC
+  HAZARD
+  CLOSURE
+  WORKS
+  FLOOD
+}
+
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -137,6 +152,8 @@ model User {
   ratingCount  Int        @default(0)
   /// Conta fictícia criada pela carga de demonstração.
   isDemo       Boolean    @default(false)
+  /// Pede um código de 4 números ao motorista antes de cada viagem.
+  boardingCode Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -150,6 +167,11 @@ model User {
   ratingsReceived  Rating[]           @relation("RatingsReceived")
   tickets          SupportTicket[]
   redemptions      CouponRedemption[]
+  roadAlerts       RoadAlert[]
+  roadAlertVotes   RoadAlertVote[]
+  trustedContacts  TrustedContact[]
+  rideShares       RideShare[]
+  emergencies      Emergency[]
 
   @@index([createdAt])
 }
@@ -315,6 +337,7 @@ model Ride {
   couponId        String?       @db.Uuid
   coupon          Coupon?       @relation(fields: [couponId], references: [id])
 
+  boardingCode String?
   cancelledBy  RideActor?
   cancelReason String?
 
@@ -336,6 +359,8 @@ model Ride {
   transactions Transaction[]
   redemption   CouponRedemption?
   tickets      SupportTicket[]
+  shares       RideShare[]
+  emergencies  Emergency[]
 
   @@unique([passengerId, idempotencyKey])
   @@index([passengerId, requestedAt(sort: Desc)])
@@ -520,6 +545,79 @@ model TicketMessage {
   createdAt   DateTime      @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+model TrustedContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  name      String
+  phone     String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, phone])
+}
+
+/// Link público para acompanhar uma corrida. Apagar a linha desliga o link.
+model RideShare {
+  id             String   @id @default(uuid()) @db.Uuid
+  rideId         String   @db.Uuid
+  ride           Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  userId         String   @db.Uuid
+  user           User     @relation(fields: [userId], references: [id])
+  /// A busca é pelo resumo; o valor cifrado serve para mostrar o mesmo link de novo.
+  tokenHash      String   @unique
+  tokenEncrypted String
+  createdAt      DateTime @default(now())
+
+  @@unique([rideId, userId])
+}
+
+model Emergency {
+  id               String          @id @default(uuid()) @db.Uuid
+  userId           String          @db.Uuid
+  user             User            @relation(fields: [userId], references: [id])
+  rideId           String?         @db.Uuid
+  ride             Ride?           @relation(fields: [rideId], references: [id])
+  lat              Float?
+  lng              Float?
+  status           EmergencyStatus @default(OPEN)
+  contactsNotified Int             @default(0)
+  note             String?
+  createdAt        DateTime        @default(now())
+  closedAt         DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// Alerta de trânsito publicado por passageiros e motoristas.
+model RoadAlert {
+  id         String        @id @default(uuid()) @db.Uuid
+  type       RoadAlertType
+  lat        Float
+  lng        Float
+  reporterId String        @db.Uuid
+  createdAt  DateTime      @default(now())
+  /// Confirmações empurram o fim para a frente; encerrar antes da hora também mexe aqui.
+  expiresAt  DateTime
+
+  reporter User            @relation(fields: [reporterId], references: [id])
+  votes    RoadAlertVote[]
+
+  @@index([expiresAt])
+  @@index([reporterId, createdAt])
+}
+
+model RoadAlertVote {
+  alertId String  @db.Uuid
+  userId  String  @db.Uuid
+  present Boolean
+
+  alert RoadAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id])
+
+  @@id([alertId, userId])
 }
 
 model AuditLog {

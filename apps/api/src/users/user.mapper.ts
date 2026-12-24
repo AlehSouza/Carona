@@ -17,6 +17,7 @@ export function toUserView(u: User): UserView {
     hasPassword: u.passwordHash !== null,
     hasGoogle: u.googleId !== null,
     isDemo: u.isDemo,
+    boardingCode: u.boardingCode,
     createdAt: u.createdAt.toISOString(),
   };
 }

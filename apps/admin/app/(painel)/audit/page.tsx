@@ -6,7 +6,7 @@ import type { AuditRow } from '@/lib/api';
 
 const reason = (d: unknown) => (typeof d === 'object' && d !== null && 'reason' in d && typeof d.reason === 'string' ? d.reason : null);
 const ACTION: Record<string, string> = {
-  'auth.login': 'Entrou', 'auth.register': 'Criou a conta', 'auth.password_change': 'Trocou a senha', 'category.update': 'Editou tarifa', 'coupon.create': 'Criou cupom', 'coupon.update': 'Editou cupom', 'document.view': 'Abriu documento', 'document.approved': 'Aprovou documento', 'document.rejected': 'Reprovou documento',
+  'emergency.open': 'Acionou emergência', 'emergency.resolve': 'Encerrou emergência', 'alert.remove': 'Removeu alerta de trânsito', 'auth.login': 'Entrou', 'auth.register': 'Criou a conta', 'auth.password_change': 'Trocou a senha', 'category.update': 'Editou tarifa', 'coupon.create': 'Criou cupom', 'coupon.update': 'Editou cupom', 'document.view': 'Abriu documento', 'document.approved': 'Aprovou documento', 'document.rejected': 'Reprovou documento',
   'vehicle.approved': 'Aprovou veículo', 'vehicle.rejected': 'Reprovou veículo', 'driver.approved': 'Aprovou motorista', 'driver.rejected': 'Reprovou motorista', 'driver.suspended': 'Suspendeu motorista', 'user.block': 'Bloqueou conta', 'user.unblock': 'Liberou conta', 'user.anonymize': 'Excluiu a própria conta',
 };
 

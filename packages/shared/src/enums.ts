@@ -60,3 +60,9 @@ export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 
 export const USER_STATUSES = ['ACTIVE', 'BLOCKED'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
+
+export const ROAD_ALERT_TYPES = ['ACCIDENT', 'TRAFFIC', 'HAZARD', 'CLOSURE', 'WORKS', 'FLOOD'] as const;
+export type RoadAlertType = (typeof ROAD_ALERT_TYPES)[number];
+
+export const EMERGENCY_STATUSES = ['OPEN', 'CANCELLED', 'RESOLVED'] as const;
+export type EmergencyStatus = (typeof EMERGENCY_STATUSES)[number];

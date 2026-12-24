@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { cancelRideSchema, pageSchema, type PageQuery } from '@carona/shared';
+import { cancelRideSchema, pageSchema, type PageQuery, startRideSchema } from '@carona/shared';
 import type { z } from 'zod';
 import { type AuthUser, CurrentUser, Roles } from '../common/auth.guard.js';
 import { uuidParam, zod } from '../common/zod.pipe.js';
@@ -37,8 +37,8 @@ export class DriverRidesController {
     return this.rides.arrive(user.id, id);
   }
   @HttpCode(200) @Post('rides/:id/start')
-  start(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {
-    return this.rides.start(user.id, id);
+  start(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string, @Body(zod(startRideSchema)) body: z.infer<typeof startRideSchema>) {
+    return this.rides.start(user.id, id, body.code);
   }
   @HttpCode(200) @Post('rides/:id/complete')
   async complete(@CurrentUser() user: AuthUser, @Param('id', uuidParam) id: string) {

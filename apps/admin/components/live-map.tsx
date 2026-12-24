@@ -1,11 +1,11 @@
 'use client';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { decodePolyline, type LatLng, type PublicConfigView, themeColors, type ThemeMode } from '@carona/shared';
+import { decodePolyline, type LatLng, type PublicConfigView, ROAD_ALERT_SVG, ROAD_ALERT_TONE, type RoadAlertType, themeColors, type ThemeMode } from '@carona/shared';
 import maplibregl, { type StyleSpecification } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { useAppearance } from './providers';
 
-export interface MapPoint { id: string; kind: 'free' | 'busy' | 'origin' | 'destination'; at: LatLng; label: string; heading?: number | null }
+export interface MapPoint { id: string; kind: 'free' | 'busy' | 'origin' | 'destination' | 'alert'; alert?: RoadAlertType; at: LatLng; label: string; heading?: number | null }
 const CAR = '<svg viewBox="0 0 24 44" width="16" height="30"><rect x="1.5" y="1.5" width="21" height="41" rx="8" fill="FILL" stroke="var(--color-surface)" stroke-width="2.5"/><path d="M5 13q7-4 14 0l-1.5 6h-11z" fill="var(--color-surface)" opacity=".9"/></svg>';
 
 function mapStyle(map: PublicConfigView['map'], mode: ThemeMode): string | StyleSpecification {
@@ -54,14 +54,14 @@ function ThemedMap({ mode, routeColor, config, points, route, selected, onSelect
       if (!marker) {
         const el = document.createElement(onSelect ? 'button' : 'div');
         el.addEventListener('click', () => select.current?.(p.id));
-        marker = new maplibregl.Marker({ element: el, rotationAlignment: 'map' }).setLngLat([p.at.lng, p.at.lat]).addTo(map.current!);
+        marker = new maplibregl.Marker({ element: el, rotationAlignment: 'map', subpixelPositioning: true }).setLngLat([p.at.lng, p.at.lat]).addTo(map.current!);
         markers.current.set(p.id, marker);
       }
       const el = marker.getElement();
       el.title = p.label; el.setAttribute('aria-label', p.label);
       if (el.dataset.kind !== p.kind) {
         el.dataset.kind = p.kind;
-        el.innerHTML = p.kind === 'free' || p.kind === 'busy' ? CAR.replace('FILL', p.kind === 'busy' ? 'var(--color-primary)' : 'var(--color-muted)') : `<span style="display:block;width:16px;height:16px;border-radius:9px;background:var(--color-surface);border:5px solid ${p.kind === 'origin' ? 'var(--color-primary)' : 'var(--color-route)'};box-shadow:0 1px 4px rgba(14,35,40,.35)"></span>`;
+        if (p.kind === 'alert') { const tone = ROAD_ALERT_TONE[p.alert!]; el.innerHTML = `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--color-${tone}-fill);color:var(--color-on-${tone});border:2px solid var(--color-background)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ROAD_ALERT_SVG[p.alert!]}</svg></span>`; } else el.innerHTML = p.kind === 'free' || p.kind === 'busy' ? CAR.replace('FILL', p.kind === 'busy' ? 'var(--color-primary)' : 'var(--color-muted)') : `<span style="display:block;width:16px;height:16px;border-radius:9px;background:var(--color-surface);border:5px solid ${p.kind === 'origin' ? 'var(--color-primary)' : 'var(--color-route)'};box-shadow:0 1px 4px rgba(14,35,40,.35)"></span>`;
       }
       marker.setLngLat([p.at.lng, p.at.lat]).setRotation(p.heading ?? 0);
     }

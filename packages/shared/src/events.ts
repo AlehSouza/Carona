@@ -1,5 +1,5 @@
 import type { LocationUpdate } from './schemas.js';
-import type { MessageView, OfferView, RideView, TrackingView } from './views.js';
+import type { MessageView, OfferView, RideView, RoadAlertBase, TrackingView } from './views.js';
 
 /** Eventos do servidor para o cliente (Socket.IO). */
 export interface ServerEvents {
@@ -10,7 +10,11 @@ export interface ServerEvents {
   'offer:closed': (payload: { offerId: string; reason: 'EXPIRED' | 'CANCELLED' | 'TAKEN' }) => void;
   'driver:updated': () => void;
   'ticket:updated': (payload: { ticketId: string }) => void;
+  /** Vai para todas as conexões: não diz quem avisou. */
+  'alert:updated': (alert: RoadAlertBase) => void;
+  'alert:removed': (payload: { id: string }) => void;
   'admin:driver-location': (payload: { id: string; lat: number; lng: number; heading: number | null }) => void;
+  'admin:emergency': (payload: { id: string }) => void;
   'admin:ride': (payload: { id: string }) => void;
 }
 

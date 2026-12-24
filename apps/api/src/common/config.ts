@@ -22,6 +22,9 @@ const schema = z.object({
   TRUST_PROXY: z.coerce.number().default(0),
   METRICS_TOKEN: optional,
 
+  /** Endereço público do app do passageiro, usado no link de acompanhar a corrida. */
+  PUBLIC_WEB_URL: optional.transform((v) => v?.replace(/\/$/, '')),
+
   MAPBOX_TOKEN: optional,
   /** Token público (pk.) restrito por URL/app, entregue aos aplicativos para desenhar o mapa. */
   MAPBOX_PUBLIC_TOKEN: optional,

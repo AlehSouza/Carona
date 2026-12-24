@@ -9,3 +9,4 @@ export * from './events.js';
 export * from './format.js';
 export * from './labels.js';
 export * from './themes.js';
+export * from './road-alerts.js';

@@ -1,6 +1,6 @@
 import { changePasswordSchema, FONT_SCALE_LABEL, FONT_SCALES, type CodeSentView, formatPhone, formatRating, phoneStartSchema, updateProfileSchema, type UserView } from '@carona/shared';
 import { useRouter } from 'expo-router';
-import { Headset, KeyRound, LogOut, Palette, Pencil, Smartphone, Trash2 } from 'lucide-react-native';
+import { Headset, KeyRound, LogOut, Palette, Pencil, ShieldCheck, Smartphone, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { api } from '../api/client';
@@ -38,8 +38,9 @@ export function ProfileScreen({ children, photoUrl }: { children?: ReactNode; ph
         <Row first icon={Pencil} title="Dados pessoais" detail={user.email ?? 'Adicione um e-mail'} onPress={() => router.push('/profile/edit')} />
         <Row icon={Smartphone} title="Celular" detail={user.phone ? formatPhone(user.phone) : 'Adicione para facilitar o contato na corrida'} onPress={() => router.push('/profile/phone')} />
         <Row icon={KeyRound} title={user.hasPassword ? 'Alterar senha' : 'Criar senha'} onPress={() => router.push('/profile/password')} />
+        <Row icon={ShieldCheck} title="Segurança" detail="Contatos de confiança e telefones de emergência" onPress={() => router.push('/profile/safety')} />
         <Row icon={Palette} title="Aparência e acessibilidade" detail="Tema, cores e tamanho da fonte" onPress={() => router.push('/profile/appearance')} />
-        <Row icon={Headset} title="Ajuda e segurança" detail="Fale com o suporte ou faça uma denúncia" onPress={() => router.push('/support')} />
+        <Row icon={Headset} title="Ajuda" detail="Fale com o suporte ou faça uma denúncia" onPress={() => router.push('/support')} />
       </RowGroup>
       <RowGroup>
         <Row first icon={LogOut} title="Sair" onPress={() => void signOut()} right={null} />

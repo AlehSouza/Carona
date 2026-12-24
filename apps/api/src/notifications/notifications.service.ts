@@ -9,6 +9,8 @@ export class NotificationsService {
   private readonly logger = new Logger('Notifications');
   private readonly mailer = env.SMTP_URL ? createTransport(env.SMTP_URL) : null;
 
+  readonly canSms = Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM);
+
   /** Devolve true quando o código precisa ser exibido no app por não haver canal real. */
   async sendCode(channel: 'email' | 'sms', target: string, code: string): Promise<boolean> {
     const text = `Seu código da Carona é ${code}. Ele vale por 10 minutos. Não compartilhe com ninguém.`;
@@ -16,7 +18,7 @@ export class NotificationsService {
       await this.mailer.sendMail({ from: env.MAIL_FROM, to: target, subject: `${code} é o seu código da Carona`, text });
       return false;
     }
-    if (channel === 'sms' && env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM) {
+    if (channel === 'sms' && this.canSms) {
       await this.sendSms(target, text);
       return false;
     }
@@ -25,7 +27,7 @@ export class NotificationsService {
     throw new AppError('CHANNEL_UNAVAILABLE', 'O envio de códigos está indisponível no momento.', 503);
   }
 
-  private async sendSms(to: string, body: string) {
+  async sendSms(to: string, body: string) {
     const sid = env.TWILIO_ACCOUNT_SID!;
     const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
       method: 'POST',

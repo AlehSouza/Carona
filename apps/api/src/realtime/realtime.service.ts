@@ -12,6 +12,9 @@ export class RealtimeService {
   toUser<E extends keyof ServerEvents>(userId: string, event: E, ...args: Parameters<ServerEvents[E]>) {
     this.server?.to(`user:${userId}`).emit(event, ...args);
   }
+  toAll<E extends keyof ServerEvents>(event: E, ...args: Parameters<ServerEvents[E]>) {
+    this.server?.emit(event, ...args);
+  }
   toAdmins<E extends keyof ServerEvents>(event: E, ...args: Parameters<ServerEvents[E]>) {
     this.server?.to('admins').emit(event, ...args);
   }

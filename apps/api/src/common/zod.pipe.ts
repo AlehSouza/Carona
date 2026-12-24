@@ -1,5 +1,6 @@
 import { Injectable, type PipeTransform } from '@nestjs/common';
-import type { z } from 'zod';
+import { latLngSchema } from '@carona/shared';
+import { z } from 'zod';
 import { AppError } from './errors.js';
 
 @Injectable()
@@ -18,6 +19,7 @@ export class ZodPipe<S extends z.ZodType> implements PipeTransform<unknown, z.ou
   }
 }
 export const zod = <S extends z.ZodType>(schema: S) => new ZodPipe(schema);
+export const pointQuery = z.object({ lat: z.coerce.number(), lng: z.coerce.number() }).pipe(latLngSchema);
 export const uuidParam = zodUuid();
 
 function zodUuid(): PipeTransform<unknown, string> {

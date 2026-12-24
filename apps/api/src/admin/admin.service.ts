@@ -10,6 +10,7 @@ import { spDate, spDayStart } from '../common/time.js';
 import { LocationService } from '../drivers/location.service.js';
 import { DriversService, toVehicleView } from '../drivers/drivers.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { RoadAlertsService } from '../road-alerts/road-alerts.service.js';
 import { rideCode, rideInclude, RideViews } from '../rides/ride-views.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { toUserView } from '../users/user.mapper.js';
@@ -29,6 +30,7 @@ export class AdminService {
     private readonly storage: StorageService,
     private readonly realtime: RealtimeService,
     private readonly tokens: TokenService,
+    private readonly roadAlerts: RoadAlertsService,
   ) {}
 
   // ---------- Indicadores ----------
@@ -137,6 +139,7 @@ export class AdminService {
     ]);
     const locations = await this.locations.getMany(drivers.map((d) => d.userId));
     return {
+      alerts: await this.roadAlerts.live(),
       rides: await Promise.all(rides.map((r) => this.views.view(r, { kind: 'admin' }))),
       drivers: drivers.flatMap((d) => {
         const l = locations.get(d.userId);

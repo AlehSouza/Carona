@@ -7,6 +7,8 @@ export interface DriverLocation extends LatLng {
   at: number;
 }
 const GEO_KEY = 'drivers:geo';
+const sourceKey = (id: string) => `drivers:source:${id}`;
+const SOURCE_TTL_MS = 10_000;
 const locKey = (id: string) => `drivers:loc:${id}`;
 /** Sem sinal há mais tempo que isso, o motorista não recebe ofertas nem aparece no mapa. */
 export const FRESH_MS = 60_000;
@@ -24,6 +26,17 @@ export class LocationService {
       .set(locKey(driverId), JSON.stringify(location), 'EX', 6 * 3600)
       .exec();
     return location;
+  }
+  /** O primeiro aparelho a enviar fica dono da posição até parar por alguns segundos ou desconectar. */
+  async claim(driverId: string, source: string): Promise<boolean> {
+    const key = sourceKey(driverId);
+    if (await this.redis.client.set(key, source, 'PX', SOURCE_TTL_MS, 'NX')) return true;
+    if ((await this.redis.client.get(key)) !== source) return false;
+    await this.redis.client.pexpire(key, SOURCE_TTL_MS);
+    return true;
+  }
+  async release(driverId: string, source: string) {
+    if ((await this.redis.client.get(sourceKey(driverId))) === source) await this.redis.client.del(sourceKey(driverId));
   }
   get(driverId: string) {
     return this.redis.getJson<DriverLocation>(locKey(driverId));

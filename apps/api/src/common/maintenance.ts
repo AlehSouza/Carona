@@ -2,6 +2,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import type { OnApplicationBootstrap } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { DriversService } from '../drivers/drivers.service.js';
+import { RoadAlertsService } from '../road-alerts/road-alerts.service.js';
 import { PaymentsService } from '../payments/payments.service.js';
 
 export const MAINTENANCE_QUEUE = 'maintenance';
@@ -13,6 +14,7 @@ export class MaintenanceProcessor extends WorkerHost implements OnApplicationBoo
     @InjectQueue(MAINTENANCE_QUEUE) private readonly queue: Queue,
     private readonly drivers: DriversService,
     private readonly payments: PaymentsService,
+    private readonly roadAlerts: RoadAlertsService,
   ) {
     super();
   }
@@ -22,5 +24,6 @@ export class MaintenanceProcessor extends WorkerHost implements OnApplicationBoo
   async process() {
     await this.drivers.sweepStale();
     await this.payments.recoverPending();
+    await this.roadAlerts.forgetOld();
   }
 }

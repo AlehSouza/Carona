@@ -1,5 +1,5 @@
 import type { CouponView, Page, PaymentMethodView, PlaceView, QuoteView, RideView } from '@carona/shared';
-import { api, keys, useSocketEvent } from '@carona/mobile';
+import { api, keepNewestTracking, keys, useSocketEvent, withTracking } from '@carona/mobile';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useBooking } from './booking';
@@ -11,7 +11,7 @@ export function useActiveRide() {
   const client = useQueryClient();
   const setBooking = useBooking((s) => s.set);
   const query = useQuery({
-    queryKey: keys.activeRide, queryFn: () => api<{ ride: RideView | null }>('GET', '/rides/active').then((r) => r.ride), refetchInterval: (q) => (q.state.data ? 12_000 : 45_000),
+    queryKey: keys.activeRide, queryFn: () => api<{ ride: RideView | null }>('GET', '/rides/active').then(({ ride: r }) => r && keepNewestTracking(r, client.getQueryData<RideView | null>(keys.activeRide))), refetchInterval: (q) => (q.state.data ? 12_000 : 45_000),
   });
   const ride = query.data ?? null;
   const last = useRef<string | null>(null);
@@ -25,10 +25,10 @@ export function useActiveRide() {
       client.setQueryData(keys.activeRide, null);
       setBooking({ finished: r });
       void client.invalidateQueries({ queryKey: keys.rides });
-    } else client.setQueryData(keys.activeRide, r);
+    } else client.setQueryData<RideView | null>(keys.activeRide, (known) => keepNewestTracking(r, known));
   });
   useSocketEvent('ride:tracking', ({ rideId, tracking }) => {
-    client.setQueryData<RideView | null>(keys.activeRide, (r) => (r?.id === rideId ? { ...r, tracking } : r));
+    client.setQueryData<RideView | null>(keys.activeRide, (r) => (r?.id === rideId ? withTracking(r, tracking) : r));
   });
 
   useEffect(() => {
@@ -54,8 +54,8 @@ export const usePlaceSearch = (q: string, near: { lat: number; lng: number } | n
   queryFn: () => api<PlaceView[]>('GET', `/geo/search?${new URLSearchParams({ q, ...(near && { lat: String(near.lat), lng: String(near.lng) }) }).toString()}`),
 });
 export const useNearbyDrivers = (p: { lat: number; lng: number } | null, enabled: boolean) => useQuery({
-  queryKey: ['nearby', p && [p.lat.toFixed(3), p.lng.toFixed(3)]], enabled: enabled && p !== null, refetchInterval: 8000,
-  queryFn: () => api<{ lat: number; lng: number; heading: number | null; type: 'CAR' | 'MOTO' }[]>('GET', `/drivers/nearby?lat=${p!.lat}&lng=${p!.lng}`),
+  queryKey: ['nearby', p && [p.lat.toFixed(3), p.lng.toFixed(3)]], enabled: enabled && p !== null, refetchInterval: 5000, placeholderData: keepPreviousData,
+  queryFn: () => api<{ id: string; lat: number; lng: number; heading: number | null; type: 'CAR' | 'MOTO' }[]>('GET', `/drivers/nearby?lat=${p!.lat}&lng=${p!.lng}`),
 });
 /** Destinos recentes, sem repetir. */
 export const useRecentPlaces = () => useQuery({

@@ -49,6 +49,8 @@ export class UsersService {
         where: { userId: id }, data: { cpfEncrypted: '', cpfHash: `excluido:${id}`, cnhEncrypted: '', online: false, status: 'SUSPENDED', activeVehicleId: null },
       }),
       this.prisma.paymentMethod.updateMany({ where: { userId: id, deletedAt: null }, data: { deletedAt: new Date(), token: null, holder: null, isDefault: false } }),
+      this.prisma.trustedContact.deleteMany({ where: { userId: id } }),
+      this.prisma.rideShare.deleteMany({ where: { userId: id } }),
       this.prisma.message.updateMany({ where: { senderId: id }, data: { body: '[mensagem removida]' } }),
     ]);
     for (const d of documents) await this.storage.remove(d.storageKey);

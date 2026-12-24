@@ -1,18 +1,19 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { Car, ChartNoAxesColumn, CircleDollarSign, ClipboardList, Headset, IdCard, LayoutDashboard, LogOut, type LucideIcon, Map, Menu, Receipt, Palette, ScrollText, TicketPercent, Users, X } from 'lucide-react';
+import { Car, ChartNoAxesColumn, CircleDollarSign, ClipboardList, Headset, IdCard, LayoutDashboard, LogOut, type LucideIcon, Map, Menu, Receipt, Palette, ScrollText, Siren, TicketPercent, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
 import { type ReactNode, useEffect, useState } from 'react';
-import { request } from '@/lib/api';
+import { type AdminEmergencyView, firstName, formatTime, type Page } from '@carona/shared';
+import { request, useAdmin } from '@/lib/api';
 import { RealtimeProvider, useRealtime } from '@/lib/realtime';
 import { cn } from '@/lib/utils';
 import { Logo } from './logo';
 import { Badge } from './ui/display';
 
 const NAV: [string, [string, string, LucideIcon][]][] = [
-  ['Operação', [['/', 'Visão geral', LayoutDashboard], ['/live', 'Ao vivo', Map], ['/rides', 'Corridas', ClipboardList], ['/tickets', 'Suporte', Headset]]],
+  ['Operação', [['/', 'Visão geral', LayoutDashboard], ['/live', 'Ao vivo', Map], ['/rides', 'Corridas', ClipboardList], ['/emergencies', 'Emergências', Siren], ['/tickets', 'Suporte', Headset]]],
   ['Cadastros', [['/passengers', 'Passageiros', Users], ['/drivers', 'Motoristas', IdCard], ['/vehicles', 'Veículos', Car]]],
   ['Dinheiro', [['/finance', 'Relatórios', ChartNoAxesColumn], ['/transactions', 'Transações', Receipt], ['/categories', 'Tarifas', CircleDollarSign], ['/coupons', 'Cupons', TicketPercent]]],
   ['Sistema', [['/audit', 'Histórico', ScrollText], ['/settings', 'Aparência', Palette]]],
@@ -46,6 +47,21 @@ function Navigation() {
   );
 }
 
+/** Fica no topo de qualquer tela até alguém encerrar. */
+function OpenEmergencies() {
+  const { data } = useAdmin<Page<AdminEmergencyView>>('emergencies?status=OPEN&pageSize=5', { refetchInterval: 20_000 });
+  const path = usePathname();
+  const last = data?.items[0];
+  if (!last || path === '/emergencies') return null;
+  return (
+    <Link href="/emergencies" role="alert" className="mx-auto mb-6 flex max-w-7xl items-center gap-3 rounded-card bg-danger-fill px-5 py-4 text-on-danger">
+      <Siren className="size-6 shrink-0" />
+      <span className="flex-1"><strong>{data.total === 1 ? 'Emergência aberta' : `${data.total} emergências abertas`}</strong><span className="block text-sm">{firstName(last.person.name)}, às {formatTime(last.createdAt)}{last.ride && `, corrida ${last.ride.code}`}</span></span>
+      <span className="font-semibold">Ver</span>
+    </Link>
+  );
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -60,7 +76,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" /><Dialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 w-72 bg-background shadow-2xl"><Dialog.Title className="sr-only">Menu</Dialog.Title><Dialog.Close aria-label="Fechar menu" className="absolute top-4 right-4 z-10 rounded-lg p-2"><X className="size-5" /></Dialog.Close><Navigation /></Dialog.Content></Dialog.Portal>
         </Dialog.Root>
       </header>
-      <main className="px-4 pt-3 pb-12 lg:ml-60 lg:px-8 lg:pt-8"><div className="mx-auto max-w-7xl animate-enter" key={path}>{children}</div></main>
+      <main className="px-4 pt-3 pb-12 lg:ml-60 lg:px-8 lg:pt-8"><OpenEmergencies /><div className="mx-auto max-w-7xl animate-enter" key={path}>{children}</div></main>
     </RealtimeProvider>
   );
 }

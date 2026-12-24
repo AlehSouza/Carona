@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { DriverMeView, OfferView, Page, PaymentMethodView, QuoteView, RideView, SessionView } from '@carona/shared';
+import type { DriverMeView, OfferView, Page, PaymentMethodView, QuoteView, RideView, RoadAlertView, SessionView, SharedRideView } from '@carona/shared';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
@@ -142,6 +142,120 @@ describe('corrida', () => {
     expect(reply.body.totalCents).toBe(reply.body.fareCents - reply.body.discountCents);
     await call('POST', `/rides/${reply.body.id}/cancel`, { token: passenger.accessToken, body: { reason: 'Só um teste' } });
     await online(driver.accessToken, false);
+  });
+});
+
+describe('segurança', () => {
+  it('compartilha sem expor dados, confere o código de embarque e avisa a central', async () => {
+    const p = passenger.accessToken;
+    const d = driver.accessToken;
+    expect((await call<{ boardingCode: boolean }>('PUT', '/me/safety', { token: p, body: { boardingCode: true } })).body.boardingCode).toBe(true);
+    await online(d, true);
+    const ride = (await requestRide()).reply.body;
+    const offer = await offerFor(d, ride.id);
+    await call('POST', `/driver/offers/${offer.id}/accept`, { token: d });
+    const mine = (await call<RideView>('GET', `/rides/${ride.id}`, { token: p })).body;
+    expect(mine.boardingCode).toMatch(/^\d{4}$/);
+    expect((await call<RideView>('GET', `/driver/rides/${ride.id}`, { token: d })).body).toMatchObject({ boardingCode: null, needsBoardingCode: true });
+
+    const share = () => call<{ token: string }>('POST', `/rides/${ride.id}/share`, { token: p });
+    const { token } = (await share()).body;
+    expect((await share()).body.token).toBe(token);
+    const open = () => call<SharedRideView>('GET', `/shared/${token}`);
+    const view = (await open()).body;
+    expect(view).toMatchObject({ status: 'ACCEPTED', sharedBy: 'Lia', driver: { name: 'Marina' }, vehicle: { plate: 'DEM1A01' } });
+    expect(JSON.stringify(view)).not.toMatch(/Cents|phone|Monteiro|Prado|boardingCode/);
+    const outsider = (await login('admin@demo.carona')).accessToken;
+    expect((await call('POST', `/rides/${ride.id}/share`, { token: outsider })).status).toBe(404);
+
+    await step(ride.id, 'arrive');
+    expect((await step(ride.id, 'start')).status).toBe(422);
+    const wrong = mine.boardingCode === '0000' ? '1111' : '0000';
+    expect((await step(ride.id, 'start', { code: wrong })).status).toBe(422);
+    expect((await step(ride.id, 'start', { code: mine.boardingCode })).body.status).toBe('IN_PROGRESS');
+
+    const sos = () => call<{ id: string; status: string }>('POST', '/emergencies', { token: p, body: { rideId: ride.id, location: { lat: ORIGIN.lat, lng: ORIGIN.lng } } });
+    const [first, second] = await Promise.all([sos(), sos()]);
+    expect(first.body.id).toBe(second.body.id);
+    const list = (await call<Page<{ id: string; ride: { id: string }; person: { name: string } }>>('GET', '/admin/emergencies?status=OPEN', { token: admin.accessToken })).body;
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ id: first.body.id, ride: { id: ride.id } });
+    expect((await call('GET', '/admin/emergencies', { token: p })).status).toBe(403);
+    const resolve = () => call('POST', `/admin/emergencies/${first.body.id}/resolve`, { token: admin.accessToken, body: { reason: 'Falamos com a passageira' } });
+    expect((await resolve()).status).toBe(204);
+    expect((await resolve()).status).toBe(409);
+
+    await step(ride.id, 'complete');
+    expect((await open()).body).toMatchObject({ status: 'COMPLETED', tracking: null, origin: null });
+    await call('DELETE', `/rides/${ride.id}/share`, { token: p });
+    expect((await open()).status).toBe(404);
+    await call('PUT', '/me/safety', { token: p, body: { boardingCode: false } });
+  });
+
+  it('só um aparelho por vez move o carro', async () => {
+    const connect = () => { const s = io(base, { transports: ['websocket'], auth: { token: driver.accessToken }, forceNew: true }); sockets.push(s); return new Promise<Socket>((resolve, reject) => { s.on('connect', () => resolve(s)); s.on('connect_error', reject); }); };
+    const send = (s: Socket, lat: number) => s.timeout(3000).emitWithAck('driver:location', { lat, lng: ORIGIN.lng }) as Promise<{ ok: boolean; error?: string }>;
+    const [a, b] = [await connect(), await connect()];
+    expect(await send(a, ORIGIN.lat)).toEqual({ ok: true });
+    expect(await send(b, ORIGIN.lat + 0.01)).toEqual({ ok: false, error: 'OTHER_DEVICE' });
+    a.disconnect();
+    await new Promise((r) => setTimeout(r, 900));
+    expect(await send(b, ORIGIN.lat + 0.01)).toEqual({ ok: true });
+    await online(driver.accessToken, false);
+  });
+
+  it('guarda até cinco contatos de confiança', async () => {
+    const add = (n: number) => call<unknown[]>('POST', '/me/contacts', { token: passenger.accessToken, body: { name: `Contato ${n}`, phone: `(11) 91234-567${n}` } });
+    for (let n = 1; n <= 5; n++) expect((await add(n)).body).toHaveLength(n);
+    expect((await add(6)).status).toBe(409);
+    expect((await call<unknown[]>('GET', '/me/contacts', { token: driver.accessToken })).body).toHaveLength(0);
+  });
+});
+
+describe('alertas de trânsito', () => {
+  const report = (token: string, type: string, lat = ORIGIN.lat) => call<RoadAlertView>('POST', '/road-alerts', { token, body: { type, lat, lng: ORIGIN.lng } });
+  const vote = (token: string, id: string, present: boolean) => call<RoadAlertView>('POST', `/road-alerts/${id}/vote`, { token, body: { present } });
+  const near = async (token: string, lat = ORIGIN.lat) => (await call<RoadAlertView[]>('GET', `/road-alerts?lat=${lat}&lng=${ORIGIN.lng}`, { token })).body;
+  it('publica, avisa na hora, junta repetidos e encerra quando dizem que acabou', async () => {
+    const [p, d, a] = [passenger.accessToken, driver.accessToken, admin.accessToken];
+    const socket = io(base, { transports: ['websocket'], auth: { token: d } });
+    sockets.push(socket);
+    const received: Record<string, unknown>[] = [];
+    const removed: string[] = [];
+    socket.on('alert:updated', (x: Record<string, unknown>) => received.push(x));
+    socket.on('alert:removed', (x: { id: string }) => removed.push(x.id));
+    await new Promise<void>((resolve, reject) => { socket.on('connect', resolve); socket.on('connect_error', reject); });
+
+    expect((await report(p, 'BLITZ')).status).toBe(422);
+    const { body: alert } = await report(p, 'ACCIDENT');
+    expect(alert).toMatchObject({ type: 'ACCIDENT', mine: true, confirmations: 0 });
+    await until(async () => received.length > 0, 'alerta em tempo real');
+    expect(Object.keys(received[0]!).sort()).toEqual(['confirmations', 'createdAt', 'expiresAt', 'id', 'lat', 'lng', 'type']);
+    expect((await near(d)).map((x) => x.id)).toContain(alert.id);
+    expect(await near(d, ORIGIN.lat + 1)).toHaveLength(0);
+
+    // O mesmo acidente visto por outra pessoa, a uns 50 m, vira confirmação.
+    const same = await report(d, 'ACCIDENT', ORIGIN.lat + 0.0005);
+    expect(same.body).toMatchObject({ id: alert.id, mine: false, myVote: true, confirmations: 1 });
+    await vote(d, alert.id, false);
+    expect(await near(p)).toHaveLength(1);
+    await vote(a, alert.id, false);
+    expect(await near(p)).toHaveLength(0);
+    expect((await vote(d, alert.id, true)).status).toBe(404);
+    await until(async () => removed.includes(alert.id), 'fim do alerta');
+  });
+  it('deixa quem publicou encerrar, a administração remover e limita a quantidade', async () => {
+    const p = passenger.accessToken;
+    const { body: mine } = await report(p, 'FLOOD');
+    await vote(p, mine.id, false);
+    expect(await near(p)).toHaveLength(0);
+    const { body: works } = await report(p, 'WORKS');
+    const remove = (token: string) => call('POST', `/admin/road-alerts/${works.id}/remove`, { token, body: { reason: 'Aviso falso' } });
+    expect((await remove(p)).status).toBe(403);
+    expect((await remove(admin.accessToken)).status).toBe(204);
+    expect(await near(p)).toHaveLength(0);
+    const burst = await Promise.all([0.01, 0.02, 0.03, 0.04].map((x) => report(p, 'HAZARD', ORIGIN.lat + x)));
+    expect(burst.map((r) => r.status).sort()).toEqual([200, 200, 429, 429]);
   });
 });
 

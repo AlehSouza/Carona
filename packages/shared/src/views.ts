@@ -1,6 +1,6 @@
 import type {
-  CategoryCode, CouponType, DocumentType, DriverStatus, PaymentMethodType, PaymentStatus, ReviewStatus,
-  RideStatus, Role, TicketCategory, TicketStatus, UserStatus, VehicleType,
+  CategoryCode, CouponType, DocumentType, DriverStatus, EmergencyStatus, PaymentMethodType, PaymentStatus, ReviewStatus,
+  RideStatus, RoadAlertType, Role, TicketCategory, TicketStatus, UserStatus, VehicleType,
 } from './enums.js';
 import type { LatLng } from './geo.js';
 
@@ -10,7 +10,7 @@ export interface PlaceView extends LatLng { label: string; address: string }
 export interface UserView {
   id: string; name: string; email: string | null; phone: string | null; roles: Role[];
   status: UserStatus; ratingAvg: number | null; ratingCount: number; hasPassword: boolean;
-  hasGoogle: boolean; isDemo: boolean; createdAt: string;
+  hasGoogle: boolean; isDemo: boolean; /** Pede um código ao motorista para começar a viagem. */ boardingCode: boolean; createdAt: string;
 }
 export interface SessionView { accessToken: string; refreshToken: string; user: UserView }
 export interface CodeSentView {
@@ -19,6 +19,8 @@ export interface CodeSentView {
   devCode?: string;
 }
 export interface PublicConfigView {
+  /** Endereço do app do passageiro na web, onde abre o link de acompanhar a corrida. */
+  webUrl: string | null;
   demoMode: boolean; paymentsSimulated: boolean; googleClientIds: { ios?: string; android?: string; web?: string } | null;
   map: { provider: 'mapbox' | 'openfreemap'; styleUrl: string | null; mapboxToken: string | null };
 }
@@ -77,7 +79,21 @@ export interface RideView {
   /** Telefone da outra parte, disponível só enquanto a corrida está ativa. */
   contactPhone: string | null;
   freeCancelUntil: string | null;
+  /** Só o passageiro vê o código. O motorista sabe apenas que precisa pedir. */
+  boardingCode: string | null; needsBoardingCode: boolean;
   requestedAt: string; acceptedAt: string | null; arrivedAt: string | null; startedAt: string | null; completedAt: string | null; cancelledAt: string | null;
+}
+/** O que vê quem abre o link de acompanhar: sem telefone, sobrenome nem valor. */
+export interface SharedRideView {
+  status: RideStatus; sharedBy: string; driver: { name: string; photoUrl: string | null; ratingAvg: number | null } | null;
+  vehicle: Pick<VehicleView, 'type' | 'make' | 'model' | 'color' | 'plate'> | null;
+  origin: PlaceView | null; destination: PlaceView | null; polyline: string | null; tracking: TrackingView | null; endedAt: string | null;
+}
+export interface TrustedContactView { id: string; name: string; phone: string }
+export interface EmergencyView {
+  id: string; status: EmergencyStatus; createdAt: string;
+  /** Contatos de confiança avisados por SMS. Fica em zero sem um serviço de SMS ligado. */
+  contactsNotified: number;
 }
 export interface OfferView {
   id: string; rideId: string; expiresAt: string; category: { code: CategoryCode; name: string };
@@ -109,10 +125,20 @@ export interface AdminOverviewView {
   passengers: number; drivers: number; driversOnline: number; driversPending: number; ridesActive: number; ridesCompleted: number; ridesCompletedToday: number;
   ridesCancelled: number; grossCents: number; commissionCents: number; openTickets: number; daily: AdminDailyPoint[]; byCategory: { code: CategoryCode; name: string; rides: number; grossCents: number }[];
 }
+export interface AdminEmergencyView extends EmergencyView {
+  person: { id: string; name: string; phone: string | null }; side: 'PASSENGER' | 'DRIVER'; location: LatLng | null; ride: { id: string; code: string } | null; note: string | null; closedAt: string | null;
+}
 export interface AdminDailyPoint { date: string; rides: number; cancelled: number; grossCents: number; commissionCents: number }
 export interface AdminFinanceView {
   from: string; to: string; rides: number; grossCents: number; discountCents: number; commissionCents: number; driverCents: number; cancellationFeeCents: number; netCents: number; failedPayments: number;
   daily: AdminDailyPoint[]; byMethod: { type: PaymentMethodType; rides: number; amountCents: number }[]; byCategory: { code: CategoryCode; name: string; rides: number; grossCents: number }[];
 }
-export interface AdminLiveView { rides: RideView[]; drivers: { id: string; name: string; position: LatLng; heading: number | null; busy: boolean }[] }
+export interface RoadAlertBase extends LatLng { id: string; type: RoadAlertType; confirmations: number; createdAt: string; expiresAt: string }
+export interface RoadAlertView extends RoadAlertBase {
+  /** Publicado por quem está vendo. */
+  mine: boolean;
+  /** Resposta de quem está vendo: ainda está lá ou não. */
+  myVote: boolean | null;
+}
+export interface AdminLiveView { alerts: (RoadAlertBase & { reporter: string })[]; rides: RideView[]; drivers: { id: string; name: string; position: LatLng; heading: number | null; busy: boolean }[] }
 export interface ApiErrorBody { error: { code: string; message: string; fields?: Record<string, string>; requestId?: string } }
