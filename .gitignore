@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.next/
+.expo/
+expo-env.d.ts
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.local
+apps/api/src/generated/
+apps/api/storage/
+packages/mobile/src/map/map-assets.generated.ts
+apps/*/ios/
+apps/*/android/
+coverage/
+.DS_Store
+*.log

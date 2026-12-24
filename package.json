@@ -1,0 +1,32 @@
+{
+  "name": "carona",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plataforma de mobilidade urbana: passageiro, motorista e administração",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "postinstall": "npm run build -w @carona/shared && npm run build:map -w @carona/mobile && npm run db:generate -w @carona/api",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "setup": "npm run setup:env && npm run db:deploy -w @carona/api && npm run db:seed -w @carona/api",
+    "dev:api": "npm run dev -w @carona/api",
+    "dev:passenger": "npm run start -w @carona/passenger",
+    "dev:driver": "npm run start -w @carona/driver",
+    "dev:admin": "npm run dev -w @carona/admin",
+    "demo:drivers": "npm run demo:drivers -w @carona/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build -w @carona/shared && npm run build -w @carona/api && npm run build -w @carona/admin",
+    "setup:env": "node scripts/setup-env.mjs"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}

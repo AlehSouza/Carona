@@ -1,0 +1,537 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PASSENGER
+  DRIVER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum CodePurpose {
+  PHONE_LOGIN
+  PASSWORD_RESET
+}
+
+enum DriverStatus {
+  PENDING_DOCUMENTS
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  CNH
+  CRLV
+  PROFILE_PHOTO
+  CRIMINAL_RECORD
+}
+
+enum VehicleType {
+  CAR
+  MOTO
+}
+
+enum CategoryCode {
+  ECONOMICO
+  COMFORT
+  EXECUTIVO
+  MOTO
+}
+
+enum RideStatus {
+  SEARCHING
+  ACCEPTED
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_DRIVERS
+}
+
+enum RideActor {
+  PASSENGER
+  DRIVER
+  ADMIN
+  SYSTEM
+}
+
+enum OfferStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentMethodType {
+  CARD
+  PIX
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum TransactionType {
+  CHARGE
+  COMMISSION
+  DRIVER_EARNING
+  COUPON_SUBSIDY
+  CANCELLATION_FEE
+  REFUND
+}
+
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
+enum TicketCategory {
+  SAFETY
+  PAYMENT
+  LOST_ITEM
+  BEHAVIOR
+  APP
+  OTHER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  name         String
+  email        String?    @unique
+  phone        String?    @unique
+  passwordHash String?
+  googleId     String?    @unique
+  roles        Role[]     @default([PASSENGER])
+  status       UserStatus @default(ACTIVE)
+  /// Soma e contagem permitem recalcular a média sem percorrer as avaliações.
+  ratingSum    Int        @default(0)
+  ratingCount  Int        @default(0)
+  /// Conta fictícia criada pela carga de demonstração.
+  isDemo       Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  driver           DriverProfile?
+  refreshTokens    RefreshToken[]
+  codes            VerificationCode[]
+  paymentMethods   PaymentMethod[]
+  ridesAsPassenger Ride[]             @relation("PassengerRides")
+  messages         Message[]
+  ratingsGiven     Rating[]           @relation("RatingsGiven")
+  ratingsReceived  Rating[]           @relation("RatingsReceived")
+  tickets          SupportTicket[]
+  redemptions      CouponRedemption[]
+
+  @@index([createdAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Todos os tokens nascidos do mesmo login. Reuso de um token girado revoga a família.
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model VerificationCode {
+  id        String      @id @default(uuid()) @db.Uuid
+  purpose   CodePurpose
+  /// Telefone ou e-mail que recebeu o código.
+  target    String
+  userId    String?     @db.Uuid
+  user      User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  attempts  Int         @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([purpose, target, createdAt])
+}
+
+model DriverProfile {
+  userId          String       @id @db.Uuid
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// CPF e CNH ficam cifrados (AES-256-GCM); o hash serve só para garantir unicidade.
+  cpfEncrypted    String
+  cpfHash         String       @unique
+  cnhEncrypted    String
+  cnhCategory     String
+  cnhExpiresAt    DateTime     @db.Date
+  birthDate       DateTime     @db.Date
+  status          DriverStatus @default(PENDING_DOCUMENTS)
+  statusReason    String?
+  approvedAt      DateTime?
+  online          Boolean      @default(false)
+  activeVehicleId String?      @unique @db.Uuid
+  activeVehicle   Vehicle?     @relation("ActiveVehicle", fields: [activeVehicleId], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  vehicles  Vehicle[]        @relation("DriverVehicles")
+  documents DriverDocument[]
+  rides     Ride[]
+  offers    RideOffer[]
+
+  @@index([status])
+}
+
+model Vehicle {
+  id              String         @id @default(uuid()) @db.Uuid
+  driverId        String         @db.Uuid
+  driver          DriverProfile  @relation("DriverVehicles", fields: [driverId], references: [userId], onDelete: Cascade)
+  type            VehicleType
+  make            String
+  model           String
+  year            Int
+  color           String
+  plate           String         @unique
+  status          ReviewStatus   @default(PENDING)
+  rejectionReason String?
+  categories      CategoryCode[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  activeFor DriverProfile?   @relation("ActiveVehicle")
+  documents DriverDocument[]
+  rides     Ride[]
+
+  @@index([driverId])
+  @@index([status])
+}
+
+model DriverDocument {
+  id              String        @id @default(uuid()) @db.Uuid
+  driverId        String        @db.Uuid
+  driver          DriverProfile @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  vehicleId       String?       @db.Uuid
+  vehicle         Vehicle?      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type            DocumentType
+  storageKey      String
+  mimeType        String
+  sizeBytes       Int
+  status          ReviewStatus  @default(PENDING)
+  rejectionReason String?
+  reviewedById    String?       @db.Uuid
+  reviewedAt      DateTime?
+  /// Um novo envio substitui o anterior, que continua guardado para auditoria.
+  supersededAt    DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([driverId, type])
+  @@index([status])
+}
+
+model RideCategory {
+  code             CategoryCode @id
+  name             String
+  description      String
+  vehicleType      VehicleType
+  seats            Int
+  baseFareCents    Int
+  perKmCents       Int
+  perMinuteCents   Int
+  minimumFareCents Int
+  commissionBps    Int
+  minVehicleYear   Int
+  active           Boolean      @default(true)
+  sortOrder        Int          @default(0)
+  updatedAt        DateTime     @updatedAt
+
+  rides Ride[]
+}
+
+model Ride {
+  id             String         @id @default(uuid()) @db.Uuid
+  number         Int            @unique @default(autoincrement())
+  status         RideStatus     @default(SEARCHING)
+  passengerId    String         @db.Uuid
+  passenger      User           @relation("PassengerRides", fields: [passengerId], references: [id])
+  driverId       String?        @db.Uuid
+  driver         DriverProfile? @relation(fields: [driverId], references: [userId])
+  vehicleId      String?        @db.Uuid
+  vehicle        Vehicle?       @relation(fields: [vehicleId], references: [id])
+  categoryCode   CategoryCode
+  category       RideCategory   @relation(fields: [categoryCode], references: [code])
+  idempotencyKey String         @db.Uuid
+
+  originLat     Float
+  originLng     Float
+  originLabel   String
+  originAddress String
+  destLat       Float
+  destLng       Float
+  destLabel     String
+  destAddress   String
+  distanceM     Int
+  durationS     Int
+  polyline      String
+
+  fareCents            Int
+  discountCents        Int @default(0)
+  /// Comissão vigente no pedido: mudar a tarifa não altera corridas já criadas.
+  commissionBps        Int
+  cancellationFeeCents Int @default(0)
+
+  paymentMethodId String        @db.Uuid
+  paymentMethod   PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+  couponId        String?       @db.Uuid
+  coupon          Coupon?       @relation(fields: [couponId], references: [id])
+
+  cancelledBy  RideActor?
+  cancelReason String?
+
+  requestedAt    DateTime  @default(now())
+  /// Início da busca atual (muda quando o motorista desiste e a busca recomeça).
+  searchingSince DateTime  @default(now())
+  acceptedAt     DateTime?
+  arrivedAt      DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  cancelledAt    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  offers       RideOffer[]
+  events       RideEvent[]
+  messages     Message[]
+  ratings      Rating[]
+  payment      Payment?
+  transactions Transaction[]
+  redemption   CouponRedemption?
+  tickets      SupportTicket[]
+
+  @@unique([passengerId, idempotencyKey])
+  @@index([passengerId, requestedAt(sort: Desc)])
+  @@index([driverId, completedAt(sort: Desc)])
+  @@index([status])
+  @@index([completedAt])
+}
+
+model RideOffer {
+  id              String        @id @default(uuid()) @db.Uuid
+  rideId          String        @db.Uuid
+  ride            Ride          @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  driverId        String        @db.Uuid
+  driver          DriverProfile @relation(fields: [driverId], references: [userId], onDelete: Cascade)
+  status          OfferStatus   @default(SENT)
+  pickupDistanceM Int
+  pickupEtaS      Int
+  sentAt          DateTime      @default(now())
+  expiresAt       DateTime
+  respondedAt     DateTime?
+
+  @@index([rideId, driverId])
+  @@index([driverId, status])
+}
+
+model RideEvent {
+  id         String      @id @default(uuid()) @db.Uuid
+  rideId     String      @db.Uuid
+  ride       Ride        @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  fromStatus RideStatus?
+  toStatus   RideStatus
+  actor      RideActor
+  actorId    String?     @db.Uuid
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  @@index([rideId, createdAt])
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  rideId    String   @db.Uuid
+  ride      Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  senderId  String   @db.Uuid
+  sender    User     @relation(fields: [senderId], references: [id])
+  body      String
+  clientId  String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@unique([rideId, senderId, clientId])
+  @@index([rideId, createdAt])
+}
+
+model Rating {
+  id         String   @id @default(uuid()) @db.Uuid
+  rideId     String   @db.Uuid
+  ride       Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  fromUserId String   @db.Uuid
+  fromUser   User     @relation("RatingsGiven", fields: [fromUserId], references: [id])
+  toUserId   String   @db.Uuid
+  toUser     User     @relation("RatingsReceived", fields: [toUserId], references: [id])
+  stars      Int
+  tags       String[]
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  @@unique([rideId, fromUserId])
+  @@index([toUserId, createdAt(sort: Desc)])
+}
+
+model PaymentMethod {
+  id        String            @id @default(uuid()) @db.Uuid
+  userId    String            @db.Uuid
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      PaymentMethodType
+  /// Token do provedor. O número do cartão nunca chega à API.
+  token     String?
+  brand     String?
+  last4     String?
+  holder    String?
+  expMonth  Int?
+  expYear   Int?
+  isDefault Boolean           @default(false)
+  deletedAt DateTime?
+  createdAt DateTime          @default(now())
+
+  rides    Ride[]
+  payments Payment[]
+
+  @@index([userId])
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.Uuid
+  rideId          String        @unique @db.Uuid
+  ride            Ride          @relation(fields: [rideId], references: [id])
+  paymentMethodId String        @db.Uuid
+  paymentMethod   PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+  amountCents     Int
+  status          PaymentStatus @default(PENDING)
+  provider        String
+  providerRef     String?
+  failureReason   String?
+  attempts        Int           @default(0)
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status])
+}
+
+/// Livro-razão: cada lançamento é imutável.
+model Transaction {
+  id          String          @id @default(uuid()) @db.Uuid
+  rideId      String          @db.Uuid
+  ride        Ride            @relation(fields: [rideId], references: [id])
+  type        TransactionType
+  amountCents Int
+  createdAt   DateTime        @default(now())
+
+  @@unique([rideId, type])
+  @@index([createdAt])
+}
+
+model Coupon {
+  id               String     @id @default(uuid()) @db.Uuid
+  code             String     @unique
+  description      String
+  type             CouponType
+  value            Int
+  maxDiscountCents Int?
+  minFareCents     Int        @default(0)
+  startsAt         DateTime
+  expiresAt        DateTime
+  maxRedemptions   Int?
+  perUserLimit     Int        @default(1)
+  active           Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+
+  rides       Ride[]
+  redemptions CouponRedemption[]
+}
+
+model CouponRedemption {
+  id        String   @id @default(uuid()) @db.Uuid
+  couponId  String   @db.Uuid
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  rideId    String   @unique @db.Uuid
+  ride      Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([couponId, userId])
+}
+
+model SupportTicket {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id])
+  rideId    String?        @db.Uuid
+  ride      Ride?          @relation(fields: [rideId], references: [id])
+  category  TicketCategory
+  subject   String
+  status    TicketStatus   @default(OPEN)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  messages TicketMessage[]
+
+  @@index([status, updatedAt])
+  @@index([userId])
+}
+
+model TicketMessage {
+  id          String        @id @default(uuid()) @db.Uuid
+  ticketId    String        @db.Uuid
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId    String        @db.Uuid
+  fromSupport Boolean
+  body        String
+  createdAt   DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  entity    String
+  entityId  String?
+  data      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
