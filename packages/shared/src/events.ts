@@ -12,6 +12,8 @@ export interface ServerEvents {
   'ticket:updated': (payload: { ticketId: string }) => void;
   /** Vai para todas as conexões: não diz quem avisou. */
   'alert:updated': (alert: RoadAlertBase) => void;
+  /** Aviso ainda sem motoristas suficientes: só o painel fica sabendo. */
+  'admin:alert': () => void;
   'alert:removed': (payload: { id: string }) => void;
   'admin:driver-location': (payload: { id: string; lat: number; lng: number; heading: number | null }) => void;
   'admin:emergency': (payload: { id: string }) => void;

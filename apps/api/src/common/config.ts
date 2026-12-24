@@ -49,6 +49,8 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: optional,
   STORAGE_DIR: z.string().default('storage'),
 
+  /** Motoristas diferentes que precisam avisar do mesmo problema para ele entrar no mapa. */
+  ROAD_ALERT_MIN_REPORTS: z.coerce.number().int().min(1).default(10),
   OFFER_TIMEOUT_S: z.coerce.number().default(15),
   SEARCH_TIMEOUT_S: z.coerce.number().default(180),
   DISPATCH_RETRY_MS: z.coerce.number().default(3000),

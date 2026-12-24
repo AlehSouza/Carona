@@ -87,7 +87,7 @@ export function DriverHome({ driver }: { driver: DriverMeView }) {
           {(ride || driver.online) && <EmergencyButton ride={ride} at={position} />}
         </View>
       </View>
-      <RoadAlertLayer road={road} top={insets.top + 76} place={position && 'O alerta fica no lugar onde você está agora.'} />
+      <RoadAlertLayer road={road} top={insets.top + 76} canReport located={position !== null && (driver.online || ride !== null)} />
       {ride ? <DriverRidePanel ride={ride} onHeight={setPanelHeight} onChange={(r) => current.patch(() => ({ ride: r, offer: null }))} onRefresh={refresh} />
         : finished ? <DriverFinishedPanel ride={finished} onHeight={setPanelHeight} onClose={() => useFinished.setState({ ride: null })} />
         : offer ? <OfferPanel key={offer.id} offer={offer} onHeight={setPanelHeight} onAccepted={(r) => current.patch(() => ({ ride: r, offer: null }))} onClosed={() => current.patch((c) => ({ ...c, offer: null }))} />

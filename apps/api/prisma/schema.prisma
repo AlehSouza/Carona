@@ -591,16 +591,18 @@ model Emergency {
   @@index([userId, createdAt])
 }
 
-/// Alerta de trânsito publicado por passageiros e motoristas.
+/// Alerta de trânsito avisado por motoristas. Só vai para o mapa com avisos suficientes.
 model RoadAlert {
-  id         String        @id @default(uuid()) @db.Uuid
-  type       RoadAlertType
-  lat        Float
-  lng        Float
-  reporterId String        @db.Uuid
-  createdAt  DateTime      @default(now())
+  id          String        @id @default(uuid()) @db.Uuid
+  type        RoadAlertType
+  lat         Float
+  lng         Float
+  reporterId  String        @db.Uuid
+  createdAt   DateTime      @default(now())
+  /// Quando juntou motoristas suficientes e entrou no mapa.
+  publishedAt DateTime?
   /// Confirmações empurram o fim para a frente; encerrar antes da hora também mexe aqui.
-  expiresAt  DateTime
+  expiresAt   DateTime
 
   reporter User            @relation(fields: [reporterId], references: [id])
   votes    RoadAlertVote[]
@@ -610,9 +612,10 @@ model RoadAlert {
 }
 
 model RoadAlertVote {
-  alertId String  @db.Uuid
-  userId  String  @db.Uuid
+  alertId String   @db.Uuid
+  userId  String   @db.Uuid
   present Boolean
+  votedAt DateTime @default(now())
 
   alert RoadAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
   user  User      @relation(fields: [userId], references: [id])

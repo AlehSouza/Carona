@@ -38,7 +38,7 @@ Só existem com o seed de demonstração e não devem ir para produção.
 
 Escuro (padrão, preto absoluto) e claro, cada um com uma versão para daltonismo, mais quatro tamanhos de fonte. As cores dos três produtos ficam em `packages/shared/src/themes.ts`, e um teste garante o contraste mínimo de 4,5:1.
 - Segurança: botão que abre o telefone no 190 e avisa o painel, link público para acompanhar a corrida, contatos de confiança e código de embarque opcional.
-- Alertas de trânsito publicados por passageiros e motoristas, em tempo real, e rota no Waze pelo app do motorista.
+- Alertas de trânsito avisados só por motoristas e vistos também pelos passageiros, em tempo real. Cada um entra no mapa quando 10 motoristas diferentes avisam (`ROAD_ALERT_MIN_REPORTS`). Rota no Waze pelo app do motorista.
 
 ## O que é simulado
 

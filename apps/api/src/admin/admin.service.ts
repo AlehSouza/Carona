@@ -4,6 +4,7 @@ import {
   type PageQuery, type PaymentMethodType, RIDE_STATUSES, TRANSACTION_TYPES, DRIVER_STATUSES, REVIEW_STATUSES,
 } from '@carona/shared';
 import { AuditService } from '../common/audit.service.js';
+import { env } from '../common/config.js';
 import { AppError, conflict, notFound } from '../common/errors.js';
 import { isUniqueViolation, Prisma, PrismaService } from '../common/prisma.service.js';
 import { spDate, spDayStart } from '../common/time.js';
@@ -140,6 +141,7 @@ export class AdminService {
     const locations = await this.locations.getMany(drivers.map((d) => d.userId));
     return {
       alerts: await this.roadAlerts.live(),
+      alertReportsNeeded: env.ROAD_ALERT_MIN_REPORTS,
       rides: await Promise.all(rides.map((r) => this.views.view(r, { kind: 'admin' }))),
       drivers: drivers.flatMap((d) => {
         const l = locations.get(d.userId);

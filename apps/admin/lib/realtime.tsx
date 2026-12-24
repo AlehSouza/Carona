@@ -29,6 +29,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     });
     socket.on('admin:emergency', () => void client.invalidateQueries({ queryKey: ['admin', 'emergencies'] }));
     const alerts = () => void client.invalidateQueries({ queryKey: ['admin', 'live'] });
+    socket.on('admin:alert', alerts);
     socket.on('alert:updated', alerts);
     socket.on('alert:removed', alerts);
     socket.on('admin:driver-location', ({ id, lat, lng, heading }) => {

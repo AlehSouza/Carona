@@ -108,7 +108,8 @@ export const startRideSchema = z.object({ code: z.string().regex(/^\d{4}$/, 'O c
 export const emergencySchema = z.object({ rideId: z.uuid().optional(), location: latLngSchema.optional() });
 
 // ---------- Alertas de trânsito ----------
-export const roadAlertSchema = latLngSchema.extend({ type: z.enum(ROAD_ALERT_TYPES) });
+/** O lugar não vem no pedido: vale a posição que a API já tem do motorista. */
+export const roadAlertSchema = z.object({ type: z.enum(ROAD_ALERT_TYPES) });
 export const roadAlertVoteSchema = z.object({ present: z.boolean() });
 
 // ---------- Corridas ----------

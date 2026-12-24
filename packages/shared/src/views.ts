@@ -133,12 +133,17 @@ export interface AdminFinanceView {
   from: string; to: string; rides: number; grossCents: number; discountCents: number; commissionCents: number; driverCents: number; cancellationFeeCents: number; netCents: number; failedPayments: number;
   daily: AdminDailyPoint[]; byMethod: { type: PaymentMethodType; rides: number; amountCents: number }[]; byCategory: { code: CategoryCode; name: string; rides: number; grossCents: number }[];
 }
-export interface RoadAlertBase extends LatLng { id: string; type: RoadAlertType; confirmations: number; createdAt: string; expiresAt: string }
+export interface RoadAlertBase extends LatLng {
+  id: string; type: RoadAlertType;
+  /** Motoristas diferentes que avisaram ou confirmaram. */
+  reports: number; createdAt: string; expiresAt: string;
+}
 export interface RoadAlertView extends RoadAlertBase {
-  /** Publicado por quem está vendo. */
-  mine: boolean;
   /** Resposta de quem está vendo: ainda está lá ou não. */
   myVote: boolean | null;
 }
-export interface AdminLiveView { alerts: (RoadAlertBase & { reporter: string })[]; rides: RideView[]; drivers: { id: string; name: string; position: LatLng; heading: number | null; busy: boolean }[] }
+/** Resposta a quem avisa: `published` fica falso até juntar motoristas suficientes. */
+export interface RoadAlertReportView { alert: RoadAlertView; published: boolean; needed: number }
+export interface AdminLiveView {
+  alerts: (RoadAlertBase & { reporter: string; published: boolean })[]; alertReportsNeeded: number; rides: RideView[]; drivers: { id: string; name: string; position: LatLng; heading: number | null; busy: boolean }[] }
 export interface ApiErrorBody { error: { code: string; message: string; fields?: Record<string, string>; requestId?: string } }

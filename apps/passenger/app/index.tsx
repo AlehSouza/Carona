@@ -1,4 +1,4 @@
-import { Avatar, EmergencyButton, IconButton, type MapCamera, type MapMarker, MapView, Notice, PANEL_WIDTH, RoadAlertButton, RoadAlertLayer, useConnected, useIsWide, useLocation, useRoadAlerts, useSession, useTheme } from '@carona/mobile';
+import { Avatar, EmergencyButton, IconButton, type MapCamera, type MapMarker, MapView, Notice, PANEL_WIDTH, RoadAlertLayer, useConnected, useIsWide, useLocation, useRoadAlerts, useSession, useTheme } from '@carona/mobile';
 import { decodePolyline, type LatLng } from '@carona/shared';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, LocateFixed } from 'lucide-react-native';
@@ -74,10 +74,9 @@ export default function Home() {
     return { markers, route, camera };
   }, [phase, finished, ride, origin, destination, quote.data, position, nearby.data, recenter, panelHeight, wide]);
 
-  // Em viagem, o aviso sai do lugar do carro. Fora dela, do GPS ou do embarque escolhido.
+  // O passageiro só vê os alertas; quem marca são os motoristas.
   const inCar = phase === 'ride' && ride?.status === 'IN_PROGRESS' ? (ride.tracking?.position ?? null) : null;
   const road = useRoadAlerts({ at: inCar ?? position ?? origin, moving: inCar !== null, route });
-  const place = inCar || position ? 'O alerta fica no lugar onde você está agora.' : origin ? `Sem GPS, o alerta fica no embarque escolhido: ${origin.label}.` : null;
   const hasNext = road.next !== null;
   const scene = useMemo(() => ({ markers: [...road.markers, ...markers], route, camera, padding: { bottom: panelHeight, left: wide ? PANEL_WIDTH + 24 : 0, top: insets.top + (hasNext ? 128 : 48) } }), [road.markers, hasNext, markers, route, camera, panelHeight, wide, insets.top]);
 
@@ -91,11 +90,10 @@ export default function Home() {
         {!connected && <View style={{ flexShrink: 1 }}><Notice>Sem conexão. Tentando de novo…</Notice></View>}
         <View style={{ gap: 10 }}>
           <IconButton icon={LocateFixed} label="Centralizar o mapa" onPress={() => setRecenter((n) => n + 1)} floating />
-          <RoadAlertButton road={road} />
           {phase === 'ride' && ride && ride.status !== 'SEARCHING' && <EmergencyButton ride={ride} at={inCar ?? position} />}
         </View>
       </View>
-      <RoadAlertLayer road={road} top={insets.top + 76} place={place} />
+      <RoadAlertLayer road={road} top={insets.top + 76} />
       {phase === 'finished' && finished ? <FinishedPanel ride={finished} onClose={() => { set({ finished: null }); reset(); }} onRetry={() => set({ finished: null, origin: finished.origin, destination: finished.destination })} onHeight={setPanelHeight} />
         : phase === 'ride' && ride ? <RidePanel ride={ride} onHeight={setPanelHeight} />
         : phase === 'quote' ? <QuotePanel quote={quote} onHeight={setPanelHeight} />

@@ -28,7 +28,7 @@ function Board({ data }: { data: AdminLiveView }) {
   const [removing, setRemoving] = useState<string | null>(null);
   const remove = useAction<string>((reason) => ({ path: `road-alerts/${removing}/remove`, body: { reason } }), 'Alerta removido.', () => setRemoving(null));
   const points = useMemo<MapPoint[]>(() => [
-    ...data.alerts.map((a): MapPoint => ({ id: a.id, kind: 'alert', alert: a.type, at: a, label: ROAD_ALERT_LABEL[a.type] })),
+    ...data.alerts.filter((a) => a.published).map((a): MapPoint => ({ id: a.id, kind: 'alert', alert: a.type, at: a, label: ROAD_ALERT_LABEL[a.type] })),
     ...data.drivers.map((d): MapPoint => ({ id: ride?.driver?.id === d.id ? `${ride.id}-car` : d.id, kind: d.busy ? 'busy' : 'free', at: d.position, heading: d.heading, label: `${d.name}, ${d.busy ? 'em corrida' : 'disponível'}` })),
     ...(ride ? [{ id: `${ride.id}-origin`, kind: 'origin' as const, at: ride.origin, label: `Embarque: ${ride.origin.label}` }, { id: `${ride.id}-destination`, kind: 'destination' as const, at: ride.destination, label: `Destino: ${ride.destination.label}` }] : []),
   ], [data.alerts, data.drivers, ride]);
@@ -55,11 +55,11 @@ function Board({ data }: { data: AdminLiveView }) {
         {data.alerts.length > 0 && <h2 className="mt-3 px-1 text-sm font-semibold text-muted">Alertas de trânsito</h2>}
         {data.alerts.map((a) => (
           <article key={a.id} className="flex items-center justify-between gap-3 rounded-card bg-surface p-4 text-sm">
-            <div className="grid justify-items-start gap-1.5"><Badge tone={ROAD_ALERT_TONE[a.type]}>{ROAD_ALERT_LABEL[a.type]}</Badge><span className="text-muted">{a.reporter}, {formatTime(a.createdAt)}. {plural(a.confirmations, 'confirmação', 'confirmações')}</span></div>
+            <div className="grid justify-items-start gap-1.5"><Badge tone={ROAD_ALERT_TONE[a.type]}>{ROAD_ALERT_LABEL[a.type]}</Badge><span className="text-muted">{a.reporter}, {formatTime(a.createdAt)}. {a.published ? `No mapa, ${plural(a.reports, 'motorista', 'motoristas')}` : `Fora do mapa: ${a.reports} de ${data.alertReportsNeeded} motoristas`}</span></div>
             <Button size="sm" variant="danger" onClick={() => setRemoving(a.id)}>Remover</Button>
           </article>
         ))}
-        {removing && <ReasonDialog open onClose={() => setRemoving(null)} title="Remover este alerta?" description="Ele some do mapa de todos na hora. O motivo fica no histórico." confirm="Remover" pending={remove.isPending} onConfirm={(reason) => remove.mutate(reason)} />}
+        {removing && <ReasonDialog open onClose={() => setRemoving(null)} title="Remover este alerta?" description="Ele deixa de valer para todos na hora. O motivo fica no histórico." confirm="Remover" pending={remove.isPending} onConfirm={(reason) => remove.mutate(reason)} />}
       </div>
     </div>
   );

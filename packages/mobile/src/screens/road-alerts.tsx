@@ -1,4 +1,4 @@
-import { distanceMeters, formatDistance, formatTime, type LatLng, nextRoadAlert, ROAD_ALERT_LABEL, ROAD_ALERT_TONE, ROAD_ALERT_TYPES, type RoadAlertBase, type RoadAlertType, type RoadAlertView } from '@carona/shared';
+import { distanceMeters, formatDistance, formatTime, type LatLng, nextRoadAlert, ROAD_ALERT_LABEL, ROAD_ALERT_TONE, ROAD_ALERT_TYPES, type RoadAlertBase, type RoadAlertReportView, type RoadAlertType, type RoadAlertView } from '@carona/shared';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CarFront, type LucideIcon, Megaphone, OctagonX, Siren, TrafficCone, TriangleAlert, Waves, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -32,7 +32,7 @@ export function useRoadAlerts({ at, moving = false, route }: { at: LatLng | null
   const put = (alert: RoadAlertBase & Partial<RoadAlertView>) => patch((list) => {
     const known = list.find((a) => a.id === alert.id);
     if (!known && distanceMeters(center, alert) > SHOW_WITHIN_M) return list;
-    return [{ mine: false, myVote: null, ...known, ...alert }, ...list.filter((a) => a.id !== alert.id)];
+    return [{ myVote: null, ...known, ...alert }, ...list.filter((a) => a.id !== alert.id)];
   });
   const drop = (id: string) => patch((list) => list.filter((a) => a.id !== id));
   useSocketEvent('alert:updated', put);
@@ -43,7 +43,7 @@ export function useRoadAlerts({ at, moving = false, route }: { at: LatLng | null
   const [dismissed, setDismissed] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const alerts = useMemo(() => data ?? [], [data]);
-  const next = useMemo(() => (moving && at ? nextRoadAlert(alerts.filter((a) => !dismissed.includes(a.id) && !a.mine && a.myVote !== false), at, route) : null), [moving, at, alerts, dismissed, route]);
+  const next = useMemo(() => (moving && at ? nextRoadAlert(alerts.filter((a) => !dismissed.includes(a.id) && a.myVote !== false), at, route) : null), [moving, at, alerts, dismissed, route]);
   const markers = useMemo(() => alerts.map((a): MapMarker => ({ id: `alert-${a.id}`, kind: 'alert', alert: a.type, lat: a.lat, lng: a.lng })), [alerts]);
 
   const run = async (work: () => Promise<void>) => {
@@ -55,17 +55,16 @@ export function useRoadAlerts({ at, moving = false, route }: { at: LatLng | null
     select: (id: string | null) => setSelectedId(id?.replace(/^alert-/, '') ?? null),
     dismiss: (id: string) => setDismissed((d) => [...d, id]),
     report: (type: RoadAlertType) => run(async () => {
-      if (!at) return;
-      const alert = await api<RoadAlertView>('POST', '/road-alerts', { body: { type, lat: at.lat, lng: at.lng } });
-      put(alert);
+      const { alert, published, needed } = await api<RoadAlertReportView>('POST', '/road-alerts', { body: { type } });
+      if (published) put(alert);
       setReporting(false);
-      toast.success(alert.mine ? 'Alerta publicado. Obrigado por avisar.' : 'Já havia um alerta aqui. Sua confirmação foi somada.');
+      toast.success(published ? 'Aviso somado. O alerta está no mapa.' : `Aviso registrado: ${alert.reports} de ${needed} motoristas para aparecer no mapa.`);
     }),
     vote: (id: string, present: boolean) => run(async () => {
       try {
         const alert = await api<RoadAlertView>('POST', `/road-alerts/${id}/vote`, { body: { present } });
-        if (Date.parse(alert.expiresAt) <= Date.now() || (alert.mine && !present)) drop(id); else put(alert);
-        toast.success(present ? 'Confirmado. Obrigado.' : alert.mine ? 'Alerta encerrado.' : 'Resposta registrada. Obrigado.');
+        if (Date.parse(alert.expiresAt) <= Date.now()) drop(id); else put(alert);
+        toast.success(present ? 'Confirmado. Obrigado.' : 'Resposta registrada. Obrigado.');
       } finally {
         setSelectedId(null);
         void client.invalidateQueries({ queryKey: KEY });
@@ -84,8 +83,8 @@ function AlertIcon({ type, size = 42 }: { type: RoadAlertType; size?: number }) 
   return <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><Icon size={size * 0.55} color={fg} /></View>;
 }
 
-/** Faixa do próximo alerta e as janelas de avisar e responder. `place` diz de onde sai o ponto do aviso. */
-export function RoadAlertLayer({ road, top, place }: { road: RoadAlerts; top: number; place: string | null }) {
+/** Faixa do próximo alerta e os detalhes. Só o motorista (`canReport`) avisa e responde; o passageiro vê. */
+export function RoadAlertLayer({ road, top, canReport = false, located = false }: { road: RoadAlerts; top: number; canReport?: boolean; located?: boolean }) {
   const t = useTheme();
   const { next, selected } = road;
   const near = next !== null && next.distanceM <= CAN_SEE_M;
@@ -102,17 +101,17 @@ export function RoadAlertLayer({ road, top, place }: { road: RoadAlerts; top: nu
               </Pressable>
               <IconButton icon={X} label="Fechar aviso" onPress={() => road.dismiss(next.alert.id)} />
             </View>
-            {near && next.alert.myVote === null && <Answer road={road} id={next.alert.id} size="medium" />}
+            {canReport && near && next.alert.myVote === null && <Answer road={road} id={next.alert.id} size="medium" />}
           </View>
         </View>
       )}
       <Dialog visible={road.reporting} onClose={() => road.setReporting(false)} title="O que está acontecendo?">
-        <Text color="muted">{place ?? 'Ative a localização ou escolha um ponto de embarque para avisar.'}</Text>
+        <Text color="muted">{located ? 'O aviso vale para o lugar onde você está. Ele entra no mapa quando vários motoristas avisam do mesmo problema.' : 'Fique disponível e com a localização ligada para avisar.'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {ROAD_ALERT_TYPES.map((type) => (
             <Pressable
-              key={type} accessibilityRole="button" accessibilityLabel={ROAD_ALERT_LABEL[type]} disabled={road.busy || place === null} onPress={() => void road.report(type)}
-              style={({ pressed }) => ({ flexGrow: 1, flexBasis: '45%', alignItems: 'center', gap: 10, paddingVertical: 16, paddingHorizontal: 8, borderRadius: radius.medium, backgroundColor: t.sunken, opacity: road.busy || place === null ? 0.45 : pressed ? 0.75 : 1 })}
+              key={type} accessibilityRole="button" accessibilityLabel={ROAD_ALERT_LABEL[type]} disabled={road.busy || !located} onPress={() => void road.report(type)}
+              style={({ pressed }) => ({ flexGrow: 1, flexBasis: '45%', alignItems: 'center', gap: 10, paddingVertical: 16, paddingHorizontal: 8, borderRadius: radius.medium, backgroundColor: t.sunken, opacity: road.busy || !located ? 0.45 : pressed ? 0.75 : 1 })}
             >
               <AlertIcon type={type} size={48} /><Text variant="smallStrong" style={{ textAlign: 'center' }}>{ROAD_ALERT_LABEL[type]}</Text>
             </Pressable>
@@ -125,11 +124,11 @@ export function RoadAlertLayer({ road, top, place }: { road: RoadAlerts; top: nu
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <AlertIcon type={selected.type} size={48} />
               <View style={{ flex: 1 }}>
-                <Text>{selected.mine ? 'Você avisou' : 'Avisado'} às {formatTime(selected.createdAt)}</Text>
-                <Text variant="small" color="muted">{selected.confirmations === 0 ? 'Ninguém confirmou ainda' : selected.confirmations === 1 ? 'Confirmado por 1 pessoa' : `Confirmado por ${selected.confirmations} pessoas`}</Text>
+                <Text>Avisado às {formatTime(selected.createdAt)}</Text>
+                <Text variant="small" color="muted">{selected.reports === 1 ? 'Confirmado por 1 motorista' : `Confirmado por ${selected.reports} motoristas`}</Text>
               </View>
             </View>
-            {selected.mine ? <Button label="Encerrar alerta" kind="danger" loading={road.busy} onPress={() => void road.vote(selected.id, false)} /> : <Answer road={road} id={selected.id} />}
+            {canReport ? <Answer road={road} id={selected.id} /> : <Button label="Fechar" kind="secondary" onPress={() => road.select(null)} />}
           </>
         )}
       </Dialog>
