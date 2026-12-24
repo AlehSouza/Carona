@@ -1,9 +1,9 @@
-import { AppProviders, darkPalette, useChatInbox, useSession } from '@carona/mobile';
+import { AppProviders, useChatInbox, useSession, useTheme } from '@carona/mobile';
 import { Stack } from 'expo-router';
 
 export default function RootLayout() {
   return (
-    <AppProviders palette={darkPalette} sessionKey="carona.driver">
+    <AppProviders sessionKey="carona.driver">
       <Navigation />
     </AppProviders>
   );
@@ -11,9 +11,10 @@ export default function RootLayout() {
 
 function Navigation() {
   const signedIn = useSession((s) => s.user !== null);
+  const t = useTheme();
   useChatInbox();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: darkPalette.background } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background } }}>
       <Stack.Protected guard={signedIn} redirectTo="/welcome">
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding/personal" />
@@ -25,6 +26,7 @@ function Navigation() {
         <Stack.Screen name="rides/index" />
         <Stack.Screen name="rides/[id]" />
         <Stack.Screen name="profile/index" />
+        <Stack.Screen name="profile/appearance" />
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="profile/phone" />
         <Stack.Screen name="profile/password" />

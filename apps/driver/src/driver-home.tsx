@@ -56,7 +56,7 @@ export function DriverHome({ driver }: { driver: DriverMeView }) {
       const toPickup = offer !== null || ride?.status === 'ACCEPTED' || ride?.status === 'ARRIVED';
       if (toPickup) markers.push({ id: 'origin', kind: 'origin', ...at(trip.origin), label: 'Embarque' });
       if (offer || !toPickup) markers.push({ id: 'destination', kind: 'destination', ...at(trip.destination), label: 'Destino' });
-      if (offer) { route = decodePolyline(offer.polyline); points = [...(position ? [at(position)] : []), ...route]; key = `offer-${offer.id}`; } else if (ride) {
+      if (offer) { route = decodePolyline(offer.polyline); points = [...(position ? [at(position)] : []), ...route, at(offer.origin), at(offer.destination)]; key = `offer-${offer.id}`; } else if (ride) {
         route = ride.tracking?.polyline ? decodePolyline(ride.tracking.polyline) : [];
         const target = at(toPickup ? ride.origin : ride.destination);
         points = ride.status === 'ARRIVED' || !position ? [target] : [at(position), target];
@@ -94,7 +94,7 @@ export function DriverHome({ driver }: { driver: DriverMeView }) {
               <View style={{ flex: 1 }}><Text variant="small" color="muted">Ganhos de hoje</Text>{today.data ? <Text variant="title">{formatMoney(today.data.earningCents)}</Text> : <Skeleton width={110} height={24} />}</View>
               {today.data && <Text variant="small" color="muted">{today.data.rides} {today.data.rides === 1 ? 'viagem' : 'viagens'}</Text>}
             </Pressable>
-            {canSimulate && <View style={{ marginHorizontal: -16, marginVertical: -8 }}><Row first icon={Satellite} title="Simular GPS" detail="Demonstração: o carro anda sozinho pela rota" right={<Switch accessibilityLabel="Simular GPS" value={simulated} onValueChange={(on) => useSimulation.setState({ on })} trackColor={{ true: t.primary, false: t.line }} thumbColor="#FFFFFF" />} /></View>}
+            {canSimulate && <View style={{ marginHorizontal: -16, marginVertical: -8 }}><Row first icon={Satellite} title="Simular GPS" detail="Demonstração: o carro anda sozinho pela rota" right={<Switch accessibilityLabel="Simular GPS" value={simulated} onValueChange={(on) => useSimulation.setState({ on })} trackColor={{ true: t.primary, false: t.line }} thumbColor="#FFFFFF" {...{ activeThumbColor: '#FFFFFF' }} />} /></View>}
           </MapPanel>
         )}
     </View>

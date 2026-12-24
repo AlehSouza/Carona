@@ -1,4 +1,4 @@
-import { ErrorState, errorMessage, fonts, IconButton, radius, Row, RowGroup, SkeletonList, Text, toast, useGoBack, useLocation, useTheme } from '@carona/mobile';
+import { ErrorState, errorMessage, fonts, IconButton, radius, Row, RowGroup, SkeletonList, Text, toast, useGoBack, useLocation, useFontSize, useTheme } from '@carona/mobile';
 import type { PlaceView } from '@carona/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Clock, LocateFixed, Map as MapIcon, MapPin, SearchX } from 'lucide-react-native';
@@ -12,6 +12,7 @@ type FieldName = 'origin' | 'destination';
 
 export default function SearchScreen() {
   const t = useTheme();
+  const fontSize = useFontSize(16);
   const router = useRouter();
   const goBack = useGoBack();
   const insets = useSafeAreaInsets();
@@ -45,7 +46,7 @@ export default function SearchScreen() {
         <View style={{ width: 13, height: 13, borderRadius: 7, borderWidth: 4, borderColor: color }} />
         <TextInput
           accessibilityLabel={label} placeholder={on && value ? value.label : label} placeholderTextColor={t.muted} value={on ? text : (value?.label ?? '')} onChangeText={setText} autoFocus={on} onFocus={() => { if (!on) { setField(name); setText(''); } }} autoCorrect={false} returnKeyType="search"
-          style={[{ flex: 1, minWidth: 0, height: 50, fontSize: 16, color: t.ink, fontFamily: fonts.medium }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+          style={[{ flex: 1, minWidth: 0, height: 50, fontSize, color: t.ink, fontFamily: fonts.medium }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
         />
       </View>
     );

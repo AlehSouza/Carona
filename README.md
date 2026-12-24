@@ -18,11 +18,12 @@ Precisa de Node 22.13 ou mais novo, PostgreSQL 17 e Redis (com Docker: `npm run 
 ```sh
 npm install
 npm run setup                # cria apps/api/.env, o banco e os dados fictícios
-npm run build -w @carona/api
+npm run build                # API e painel
 npm run start -w @carona/api
 npm run web:build            # exporta os dois apps para navegador
 npm run web:passenger        # http://localhost:8081
 npm run web:driver           # http://localhost:8082
+npm run start -w @carona/admin    # http://localhost:3001
 npm run demo:drivers         # opcional: motoristas-robô que aceitam corridas
 ```
 
@@ -32,6 +33,10 @@ Para desenvolver no celular com o Expo: `npm run dev:api` e `npm run dev:passeng
 
 Senha de todas: `carona123`. `passageiro@demo.carona`, `motorista@demo.carona`, `admin@demo.carona`.
 Só existem com o seed de demonstração e não devem ir para produção.
+
+## Temas
+
+Escuro (padrão, preto absoluto) e claro, cada um com uma versão para daltonismo, mais quatro tamanhos de fonte. As cores dos três produtos ficam em `packages/shared/src/themes.ts`, e um teste garante o contraste mínimo de 4,5:1.
 
 ## O que é simulado
 

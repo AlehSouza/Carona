@@ -60,7 +60,7 @@ export default function Home() {
     } else if (phase === 'quote' && origin && destination) {
       markers.push({ id: 'origin', kind: 'origin', ...at(origin), label: origin.label }, { id: 'destination', kind: 'destination', ...at(destination), label: destination.label });
       route = quote.data ? decodePolyline(quote.data.polyline) : [];
-      points = route.length ? route : [origin, destination];
+      points = [...route, at(origin), at(destination)];
       key = `quote-${quote.data?.id ?? 'x'}`;
     } else {
       const focus = position ?? origin;

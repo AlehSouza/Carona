@@ -1,13 +1,14 @@
 import { Eye, EyeOff } from 'lucide-react-native';
 import { type ComponentRef, type Ref, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, type TextInputProps, View } from 'react-native';
-import { fonts, radius, useTheme } from '../theme';
+import { fonts, radius, useFontSize, useTheme } from '../theme';
 import { Text } from './text';
 
 interface FieldProps extends TextInputProps { label: string; error?: string | undefined; hint?: string; inputRef?: Ref<ComponentRef<typeof TextInput>> }
 
 export function Field({ label, error, hint, secureTextEntry, multiline, inputRef, style, ...props }: FieldProps) {
   const t = useTheme();
+  const fontSize = useFontSize(16);
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   return (
@@ -18,7 +19,7 @@ export function Field({ label, error, hint, secureTextEntry, multiline, inputRef
           ref={inputRef} accessibilityLabel={label} aria-invalid={!!error} placeholderTextColor={t.muted} maxFontSizeMultiplier={1.4} multiline={multiline} secureTextEntry={secureTextEntry && hidden}
           {...props}
           onFocus={(e) => { setFocused(true); props.onFocus?.(e); }} onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
-          style={[{ flex: 1, minWidth: 0, minHeight: multiline ? 120 : 51, paddingHorizontal: 15, paddingVertical: multiline ? 13 : 0, color: t.ink, fontSize: 16, fontFamily: fonts.regular, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
+          style={[{ flex: 1, minWidth: 0, minHeight: multiline ? 120 : 51, paddingHorizontal: 15, paddingVertical: multiline ? 13 : 0, color: t.ink, fontSize, fontFamily: fonts.regular, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
         />
         {secureTextEntry && (
           <Pressable accessibilityRole="button" accessibilityLabel={hidden ? 'Mostrar senha' : 'Ocultar senha'} onPress={() => setHidden(!hidden)} style={{ padding: 14 }}>

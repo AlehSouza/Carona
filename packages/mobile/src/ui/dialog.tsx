@@ -12,7 +12,7 @@ export function Dialog({ visible, onClose, title, children }: { visible: boolean
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }}>
-        <Pressable accessibilityLabel="Fechar" onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(6, 18, 21, 0.55)' }} />
+        <Pressable accessibilityLabel="Fechar" onPress={onClose} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.6)' }} />
         <View accessibilityViewIsModal style={{ width: '100%', maxWidth: wide ? 440 : 600, maxHeight: '88%', backgroundColor: t.surface, borderRadius: radius.large, ...(!wide && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }) }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingBottom: wide ? 22 : Math.max(insets.bottom, 12) + 12, gap: 14 }}>
             <Text variant="title" accessibilityRole="header">{title}</Text>

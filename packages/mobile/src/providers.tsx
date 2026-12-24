@@ -12,33 +12,38 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from './api/client';
 import { useRealtimeConnection } from './api/realtime';
 import { useSession } from './auth/session';
-import { type Palette, ThemeProvider } from './theme';
+import { ThemeProvider, useAppearance, useTheme } from './theme';
 import { ToastHost } from './ui/toast';
 
 void SplashScreen.preventAutoHideAsync();
 
-export function AppProviders({ palette, sessionKey, children }: { palette: Palette; sessionKey: string; children: ReactNode }) {
+export function AppProviders({ sessionKey, children }: { sessionKey: string; children: ReactNode }) {
   const [client] = useState(() => new QueryClient({
     defaultOptions: { queries: { staleTime: 10_000, retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
   }));
   const [fontsReady, fontError] = useFonts({ SchibstedGrotesk_400Regular, SchibstedGrotesk_500Medium, SchibstedGrotesk_600SemiBold, SchibstedGrotesk_700Bold });
   const { ready, restore } = useSession();
-  useEffect(() => { void restore(sessionKey); }, [restore, sessionKey]);
-  const loaded = ready && (fontsReady || fontError !== null);
+  const appearance = useAppearance((s) => s.ready);
+  useEffect(() => { void useAppearance.getState().restore(); void restore(sessionKey); }, [restore, sessionKey]);
+  const loaded = ready && appearance && (fontsReady || fontError !== null);
   useEffect(() => { if (loaded) void SplashScreen.hideAsync(); }, [loaded]);
   return (
     <SafeAreaProvider>
-      <ThemeProvider palette={palette}>
+      <ThemeProvider>
         <QueryClientProvider client={client}>
-          <View style={{ flex: 1, backgroundColor: palette.background }}>
-            <StatusBar style={palette.dark ? 'light' : 'dark'} />
+          <Backdrop>
             {loaded && <Connected clear={() => client.clear()}>{children}</Connected>}
             <ToastHost />
-          </View>
+          </Backdrop>
         </QueryClientProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
+}
+
+function Backdrop({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <View style={{ flex: 1, backgroundColor: t.background }}><StatusBar style={t.dark ? 'light' : 'dark'} />{children}</View>;
 }
 
 function Connected({ children, clear }: { children: ReactNode; clear: () => void }) {

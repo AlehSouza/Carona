@@ -106,7 +106,7 @@ export function QuotePanel({ quote, onHeight }: { quote: UseQueryResult<QuoteVie
                   <Icon size={27} color={t.primary} strokeWidth={1.7} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Text variant="strong">{o.name}</Text><UserRound size={13} color={t.muted} /><Text variant="small" color="muted" style={{ marginLeft: -4 }}>{o.seats}</Text></View>
-                    <Text variant="small" color="muted" numberOfLines={1}>{o.pickupEtaS === null ? 'Nenhum motorista por perto agora' : `Chega em ${formatDuration(o.pickupEtaS)}`}</Text>
+                    <Text variant="small" color="muted" numberOfLines={1}>{o.pickupEtaS === null ? 'Sem motorista por perto' : `Chega em ${formatDuration(o.pickupEtaS)}`}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text variant="strong">{formatMoney(o.fareCents - off)}</Text>

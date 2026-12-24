@@ -13,7 +13,7 @@ import { useSession } from '../auth/session';
 import { callPhone } from '../lib/external';
 import { errorMessage } from '../lib/form';
 import { uuid } from '../lib/ids';
-import { fonts, radius, useTheme } from '../theme';
+import { fonts, radius, useFontSize, useTheme } from '../theme';
 import { IconButton } from '../ui/button';
 import { EmptyState, ErrorState, Skeleton } from '../ui/feedback';
 import { useGoBack } from '../ui/layout';
@@ -37,6 +37,7 @@ const QUICK = { passenger: ['Estou no local', 'Já estou descendo', 'Pode espera
 export function ChatScreen({ side }: { side: 'passenger' | 'driver' }) {
   const { rideId } = useLocalSearchParams<{ rideId: string }>();
   const t = useTheme();
+  const fontSize = useFontSize(16);
   const insets = useSafeAreaInsets();
   const goBack = useGoBack();
   const client = useQueryClient();
@@ -108,7 +109,7 @@ export function ChatScreen({ side }: { side: 'passenger' | 'driver' }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TextInput
                 accessibilityLabel="Mensagem" placeholder="Escreva uma mensagem" placeholderTextColor={t.muted} value={text} onChangeText={setText} maxLength={500} onSubmitEditing={() => void send(text)} submitBehavior="submit"
-                style={[{ flex: 1, minWidth: 0, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: t.surface, color: t.ink, fontSize: 16, fontFamily: fonts.regular }, Platform.OS === 'web' && ({ outlineColor: t.primary } as object)]}
+                style={[{ flex: 1, minWidth: 0, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: t.surface, color: t.ink, fontSize, fontFamily: fonts.regular }, Platform.OS === 'web' && ({ outlineColor: t.primary } as object)]}
               />
               <IconButton icon={SendHorizontal} label="Enviar" onPress={() => void send(text)} disabled={!text.trim()} floating />
             </View>

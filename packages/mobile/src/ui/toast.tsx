@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
-import { radius, useTheme } from '../theme';
+import { paletteFor, radius, useAppearance, useTheme } from '../theme';
 import { Text } from './text';
 
 interface ToastState { current: { id: number; text: string; tone: 'success' | 'danger' } | null }
@@ -22,13 +22,16 @@ export function ToastHost() {
     const timer = setTimeout(() => useToast.setState({ current: null }), 4500);
     return () => clearTimeout(timer);
   }, [current]);
+  const colorBlind = useAppearance((s) => s.colorBlind);
   if (!current) return null;
+  // O aviso é escuro nos dois modos, então usa sempre as cores do tema escuro.
+  const tones = paletteFor({ mode: 'dark', colorBlind });
   const Icon = current.tone === 'success' ? CircleCheck : CircleAlert;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, alignItems: 'center', zIndex: 50 }}>
       <Animated.View key={current.id} entering={FadeInUp.duration(220)} exiting={FadeOutUp.duration(160)} style={{ maxWidth: 480 }}>
-        <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => useToast.setState({ current: null })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.dark ? t.sunken : t.ink, borderRadius: radius.medium, paddingHorizontal: 16, paddingVertical: 13, boxShadow: t.shadow }}>
-          <Icon size={20} color={current.tone === 'success' ? '#5BD39A' : '#FF9A8F'} />
+        <Pressable accessibilityRole="alert" accessibilityLiveRegion="polite" onPress={() => useToast.setState({ current: null })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tones.sunken, borderRadius: radius.medium, paddingHorizontal: 16, paddingVertical: 13, boxShadow: t.shadow }}>
+          <Icon size={20} color={current.tone === 'success' ? tones.success : tones.danger} />
           <Text variant="smallStrong" style={{ color: '#FFF', flexShrink: 1 }}>{current.text}</Text>
         </Pressable>
       </Animated.View>

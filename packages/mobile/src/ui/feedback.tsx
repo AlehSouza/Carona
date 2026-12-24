@@ -62,7 +62,7 @@ export function Avatar({ name, size = 48, photoUrl }: { name: string; size?: num
   const t = useTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <Text variant="strong" color="primary" style={{ fontSize: size * 0.36, lineHeight: size * 0.5 }}>{initials(name.replace(/\s*\(demo\)$/, ''))}</Text>
+      <Text fixed variant="strong" color="primary" style={{ fontSize: size * 0.36, lineHeight: size * 0.5 }}>{initials(name.replace(/\s*\(demo\)$/, ''))}</Text>
       {photoUrl && <Image source={{ uri: API_URL + photoUrl }} style={{ position: 'absolute', width: size, height: size }} contentFit="cover" accessibilityLabel={`Foto de ${name}`} />}
     </View>
   );

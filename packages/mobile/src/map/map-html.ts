@@ -12,16 +12,18 @@ const script = `
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(data);
     else window.parent.postMessage({ caronaMap: data }, '*');
   }
-  var BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#DFE8E8' } }] };
+  var BLANK = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#000000' } }] };
   function mapboxStyle(cfg, dark) {
     var id = dark ? 'dark-v11' : 'light-v11';
     return { version: 8, sources: { base: { type: 'raster', tileSize: 512, tiles: ['https://api.mapbox.com/styles/v1/mapbox/' + id + '/tiles/512/{z}/{x}/{y}@2x?access_token=' + encodeURIComponent(cfg.mapboxToken)], attribution: '© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' } }, layers: [{ id: 'base', type: 'raster', source: 'base' }] };
   }
-  function blankStyle(dark) { var s = JSON.parse(JSON.stringify(BLANK)); if (dark) s.layers[0].paint['background-color'] = '#13282D'; return s; }
+  function blankStyle(cfg) { var s = JSON.parse(JSON.stringify(BLANK)); s.layers[0].paint['background-color'] = cfg.colors.background; return s; }
+  // O estilo escuro público escreve os nomes de rua em cinza quase preto.
+  function readable(style) { style.layers.forEach(function (l) { if (l.type === 'symbol') { l.paint = l.paint || {}; l.paint['text-color'] = '#A8A8A8'; l.paint['text-halo-color'] = '#000000'; l.paint['text-halo-width'] = 1.2; } }); return style; }
   function loadStyle(cfg, dark) {
     if (cfg.styleUrl === null && cfg.provider === 'mapbox') return Promise.resolve(mapboxStyle(cfg, dark));
     var url = cfg.styleUrl ? cfg.styleUrl.replace('{theme}', dark ? 'dark' : 'light') : 'https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron');
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch(function () { blank = true; send({ type: 'offline' }); return blankStyle(dark); });
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (s) { return dark ? readable(s) : s; }).catch(function () { blank = true; send({ type: 'offline' }); return blankStyle(cfg); });
   }
   var EMPTY = { type: 'FeatureCollection', features: [] };
   function init(cfg) {
@@ -30,10 +32,9 @@ const script = `
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-right');
       map.on('load', function () {
-        var hue = cfg.dark ? '#FF7A5C' : '#F2573A';
         map.addSource('route', { type: 'geojson', data: EMPTY });
-        map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cfg.dark ? '#0A191D' : '#FFFFFF', 'line-width': 9 } });
-        map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': hue, 'line-width': 5 } });
+        map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cfg.colors.casing, 'line-width': 9 } });
+        map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': cfg.colors.route, 'line-width': 5 } });
         send({ type: 'ready', blank: blank });
         draw();
       });
@@ -51,10 +52,10 @@ const script = `
   }
   var CAR = '<svg viewBox="0 0 24 44" width="22" height="40"><rect x="1.5" y="1.5" width="21" height="41" rx="8" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="2"/><path d="M5 13q7-4 14 0l-1.5 6h-11z" fill="VAR_EDGE" opacity=".9"/><path d="M6.5 32h11l1 5q-6.5 2-13 0z" fill="VAR_EDGE" opacity=".65"/></svg>';
   var MOTO = '<svg viewBox="0 0 20 40" width="18" height="36"><rect x="7" y="1.5" width="6" height="11" rx="3" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="1.5"/><rect x="7" y="27" width="6" height="11" rx="3" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="1.5"/><path d="M2.5 13h15" stroke="VAR_FILL" stroke-width="3" stroke-linecap="round"/><ellipse cx="10" cy="20" rx="5.5" ry="8" fill="VAR_FILL" stroke="VAR_EDGE" stroke-width="1.5"/></svg>';
-  function vehicle(svg, dark) { return svg.replace(/VAR_FILL/g, dark ? '#4BD6C1' : '#0B5560').replace(/VAR_EDGE/g, dark ? '#04211F' : '#FFFFFF'); }
+  function vehicle(svg) { return svg.replace(/VAR_FILL/g, 'var(--accent)').replace(/VAR_EDGE/g, 'var(--on-accent)'); }
   function element(m) {
     var el = document.createElement('div'); el.className = 'mk mk-' + m.kind;
-    if (m.kind === 'car' || m.kind === 'moto') el.innerHTML = vehicle(m.kind === 'car' ? CAR : MOTO, scene.dark);
+    if (m.kind === 'car' || m.kind === 'moto') el.innerHTML = vehicle(m.kind === 'car' ? CAR : MOTO);
     if (m.label) { var l = document.createElement('span'); l.className = 'mk-label'; l.textContent = m.label; el.appendChild(l); }
     return el;
   }
@@ -105,8 +106,8 @@ const script = `
   }
   window.caronaReceive = function (raw) {
     var m = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (m.type === 'init') { scene.dark = m.config.dark; document.body.classList.toggle('dark', !!m.config.dark); init(m.config); }
-    if (m.type === 'scene') { var dark = scene.dark; scene = m.scene; scene.dark = dark; draw(); }
+    if (m.type === 'init') { var c = m.config.colors, root = document.documentElement.style; root.setProperty('--accent', c.accent); root.setProperty('--on-accent', c.onAccent); root.setProperty('--route', c.route); document.body.classList.toggle('dark', !!m.config.dark); init(m.config); }
+    if (m.type === 'scene') { scene = m.scene; draw(); }
   };
   window.addEventListener('message', function (e) { if (e.source === window.parent && e.data && e.data.caronaMapIn) window.caronaReceive(e.data.caronaMapIn); });
   send({ type: 'boot' });
@@ -114,14 +115,15 @@ const script = `
 
 const css = `
 html,body,#map{margin:0;height:100%;width:100%;overflow:hidden;background:var(--bg);font-family:system-ui,sans-serif}
-.mk{position:relative;display:flex;align-items:center;justify-content:center}
+.mk{position:absolute;top:0;left:0;display:flex;align-items:center;justify-content:center}
 .mk svg{filter:drop-shadow(0 3px 5px rgba(6,24,28,.35))}
-.mk-me{width:18px;height:18px;border-radius:50%;background:#1C7F8C;border:3px solid #fff;box-shadow:0 0 0 9px rgba(28,127,140,.2),0 2px 6px rgba(6,24,28,.35)}
-.mk-origin{width:12px;height:12px;border-radius:50%;background:#fff;border:5px solid #0B5560;box-shadow:0 2px 6px rgba(6,24,28,.35)}
-.mk-destination{width:12px;height:12px;border-radius:50%;background:#fff;border:5px solid #F2573A;box-shadow:0 2px 6px rgba(6,24,28,.35)}
+.mk-me{width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent),0 2px 6px rgba(6,24,28,.35)}
+.mk-origin{width:12px;height:12px;border-radius:50%;background:#fff;border:5px solid var(--accent);box-shadow:0 2px 6px rgba(6,24,28,.35)}
+.mk-destination{width:12px;height:12px;border-radius:50%;background:#fff;border:5px solid var(--route);box-shadow:0 2px 6px rgba(6,24,28,.35)}
 .mk-label{position:absolute;bottom:calc(100% + 9px);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;background:#0E2328;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;border-radius:9px;box-shadow:0 3px 10px rgba(6,24,28,.25)}
 .maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,.6);border-radius:6px 0 0 0;padding:1px 6px}
-.dark .maplibregl-ctrl.maplibregl-ctrl-attrib,.dark .maplibregl-ctrl-attrib a{background:rgba(10,25,29,.6);color:#A9BFC2}
+.dark .maplibregl-ctrl.maplibregl-ctrl-attrib,.dark .maplibregl-ctrl-attrib a{background:rgba(0,0,0,.6);color:#A8A8A8}
+.dark .mk-label{background:#F5F5F5;color:#121212}
 `;
 
 export function mapHtml(background: string): string {

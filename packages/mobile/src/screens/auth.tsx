@@ -44,8 +44,8 @@ export function WelcomeScreen({ headline, detail, suffix, demoEmail }: { headlin
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
       <Svg style={{ position: 'absolute', inset: 0 }} width="100%" height="100%" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
-        <Path d="M-20 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H430" stroke={t.dark ? '#1A343A' : '#16707D'} strokeWidth={26} fill="none" />
-        <Path d="M90 -20 V230 Q90 270 130 270 H330 Q370 270 370 310 V820" stroke={t.dark ? '#162D33' : '#126573'} strokeWidth={16} fill="none" />
+        <Path d="M-20 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H430" stroke="rgba(255,255,255,0.09)" strokeWidth={26} fill="none" />
+        <Path d="M90 -20 V230 Q90 270 130 270 H330 Q370 270 370 310 V820" stroke="rgba(255,255,255,0.06)" strokeWidth={16} fill="none" />
         <Path d="M60 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H330" stroke={t.route} strokeWidth={7} strokeLinecap="round" fill="none" />
         <Circle cx={60} cy={150} r={9} fill="#FFFFFF" />
         <Circle cx={330} cy={340} r={13} fill={t.route} stroke="#FFFFFF" strokeWidth={5} />
@@ -55,7 +55,7 @@ export function WelcomeScreen({ headline, detail, suffix, demoEmail }: { headlin
         <View style={{ gap: 28 }}>
           <View style={{ paddingHorizontal: 24, gap: 8 }}>
             <Text variant="display" accessibilityRole="header" style={{ color: '#FFFFFF' }}>{headline}</Text>
-            <Text style={{ color: '#D6E8EA' }}>{detail}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.82)' }}>{detail}</Text>
           </View>
           {actions}
         </View>

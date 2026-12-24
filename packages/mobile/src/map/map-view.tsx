@@ -19,9 +19,9 @@ export function MapView({ scene, initialCenter, onPress, onMove, onDragStart }: 
   const [offline, setOffline] = useState(false);
   const [center] = useState(initialCenter ?? DEFAULT_CENTER);
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: t.dark ? '#13282D' : '#E3EBEB' }]}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: t.map }]}>
       <MapFrame
-        background={t.dark ? '#13282D' : '#E3EBEB'} config={data ? { ...data.map, dark: t.dark, center } : null} scene={scene}
+        key={t.id} background={t.map} config={data ? { ...data.map, dark: t.dark, center, colors: { route: t.route, casing: t.dark ? '#000000' : '#FFFFFF', accent: t.primary, onAccent: t.onPrimary, background: t.map } } : null} scene={scene}
         onMessage={(m) => {
           if (m.type === 'ready') setReady(true);
           if (m.type === 'offline' || m.type === 'error') setOffline(true);

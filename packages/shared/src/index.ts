@@ -8,3 +8,4 @@ export * from './views.js';
 export * from './events.js';
 export * from './format.js';
 export * from './labels.js';
+export * from './themes.js';

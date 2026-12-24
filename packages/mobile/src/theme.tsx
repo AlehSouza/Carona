@@ -1,52 +1,47 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { type Appearance, DEFAULT_APPEARANCE, parseAppearance, type ThemeColors, themeColors } from '@carona/shared';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
+import { create } from 'zustand';
+import { storage } from './lib/storage';
 
-export interface Palette {
+export interface Palette extends ThemeColors {
+  /** Muda a cada combinação de tema; serve de chave para o que precisa ser redesenhado do zero. */
+  id: string;
   dark: boolean;
-  /** Fundo atrás dos cartões. */
-  background: string;
-  surface: string;
-  sunken: string;
-  line: string;
-  ink: string;
-  muted: string;
-  primary: string;
-  onPrimary: string;
-  primarySoft: string;
-  /** Coral: reservado ao destino e à rota. */
-  route: string;
-  success: string;
-  successSoft: string;
-  danger: string;
-  dangerSoft: string;
-  warning: string;
-  warningSoft: string;
   shadow: string;
 }
+export const paletteFor = ({ mode, colorBlind }: Pick<Appearance, 'mode' | 'colorBlind'>): Palette => ({
+  ...themeColors({ mode, colorBlind }), id: `${mode}-${colorBlind}`, dark: mode === 'dark',
+  shadow: mode === 'dark' ? '0px 0px 0px 1px rgba(255, 255, 255, 0.09), 0px 12px 32px rgba(0, 0, 0, 0.7)' : '0px 10px 30px rgba(14, 35, 40, 0.16)',
+});
 
-/** Passageiro: claro, petróleo como cor de ação. */
-export const lightPalette: Palette = {
-  dark: false, background: '#EFF4F4', surface: '#FFFFFF', sunken: '#F1F5F5', line: '#D9E3E4', ink: '#0E2328', muted: '#54696E',
-  primary: '#0B5560', onPrimary: '#FFFFFF', primarySoft: '#DDEDEE', route: '#F2573A',
-  success: '#16794B', successSoft: '#DDF2E7', danger: '#BE2F27', dangerSoft: '#FBE6E4', warning: '#8F5600', warningSoft: '#FCEFD8',
-  shadow: '0px 10px 30px rgba(14, 35, 40, 0.16)',
-};
-/** Motorista: escuro para não ofuscar à noite, com ação em água-marinha. */
-export const darkPalette: Palette = {
-  dark: true, background: '#0A191D', surface: '#11262B', sunken: '#1A343A', line: '#28474E', ink: '#EDF5F5', muted: '#A2B8BC',
-  primary: '#4BD6C1', onPrimary: '#04211F', primarySoft: '#17413F', route: '#FF7A5C',
-  success: '#5BD39A', successSoft: '#143B2B', danger: '#FF8A80', dangerSoft: '#48211F', warning: '#F3B95F', warningSoft: '#40300F',
-  shadow: '0px 10px 30px rgba(0, 0, 0, 0.45)',
-};
+/** Preferência deste aparelho, válida antes e depois do login. */
+export const useAppearance = create<Appearance & { ready: boolean; restore: () => Promise<void>; update: (v: Partial<Appearance>) => void }>((set, get) => ({
+  ...DEFAULT_APPEARANCE,
+  ready: false,
+  restore: async () => set({ ...parseAppearance(await storage.get(APPEARANCE_KEY)), ready: true }),
+  update: (v) => {
+    set(v);
+    const { mode, colorBlind, fontScale } = get();
+    void storage.set(APPEARANCE_KEY, JSON.stringify({ mode, colorBlind, fontScale })).catch(() => undefined);
+  },
+}));
+const APPEARANCE_KEY = 'carona.appearance';
+
 export const radius = { small: 10, medium: 14, large: 22, pill: 999 } as const;
 export const fonts = {
   regular: 'SchibstedGrotesk_400Regular', medium: 'SchibstedGrotesk_500Medium', semibold: 'SchibstedGrotesk_600SemiBold', bold: 'SchibstedGrotesk_700Bold',
 } as const;
 
-const ThemeContext = createContext<Palette>(lightPalette);
+const ThemeContext = createContext<Palette>(paletteFor(DEFAULT_APPEARANCE));
 export const useTheme = () => useContext(ThemeContext);
-export function ThemeProvider({ palette, children }: { palette: Palette; children: ReactNode }) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const mode = useAppearance((s) => s.mode);
+  const colorBlind = useAppearance((s) => s.colorBlind);
+  const palette = useMemo(() => paletteFor({ mode, colorBlind }), [mode, colorBlind]);
   return <ThemeContext.Provider value={palette}>{children}</ThemeContext.Provider>;
 }
+/** Tamanho de letra para campos de texto, que não passam pelo componente Text. */
+export const useFontSize = (size: number) => size * useAppearance((s) => s.fontScale);
 /** Em telas largas o painel fica ao lado do mapa em vez de embaixo. */
 export const useIsWide = () => useWindowDimensions().width >= 860;

@@ -54,7 +54,7 @@ export function IconButton({ icon: Icon, label, onPress, floating, badge, disabl
       <Icon size={21} color={t.ink} />
       {!!badge && (
         <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: t.route, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="smallStrong" style={{ color: '#FFF', fontSize: 12, lineHeight: 16 }}>{badge > 9 ? '9+' : badge}</Text>
+          <Text fixed variant="smallStrong" style={{ color: t.background, fontSize: 12, lineHeight: 16 }}>{badge > 9 ? '9+' : badge}</Text>
         </View>
       )}
     </Pressable>

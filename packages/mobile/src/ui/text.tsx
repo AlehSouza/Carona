@@ -1,5 +1,5 @@
-import { Text as RNText, type TextProps } from 'react-native';
-import { fonts, type Palette, useTheme } from '../theme';
+import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
+import { fonts, type Palette, useAppearance, useTheme } from '../theme';
 
 const VARIANTS = {
   display: { fontSize: 32, lineHeight: 37, letterSpacing: -0.8, fontFamily: fonts.bold },
@@ -14,8 +14,14 @@ const VARIANTS = {
 export interface Props extends TextProps {
   variant?: keyof typeof VARIANTS;
   color?: { [K in keyof Palette]: Palette[K] extends string ? K : never }[keyof Palette];
+  /** Ignora o ajuste de fonte: só para letras presas a um desenho, como iniciais e logotipo. */
+  fixed?: boolean;
 }
-export function Text({ variant = 'body', color = 'ink', style, ...props }: Props) {
+export function Text({ variant = 'body', color = 'ink', fixed, style, ...props }: Props) {
   const theme = useTheme();
-  return <RNText maxFontSizeMultiplier={1.4} {...props} style={[VARIANTS[variant], { color: theme[color] }, style]} />;
+  const scale = useAppearance((s) => s.fontScale);
+  const { fontSize, lineHeight } = VARIANTS[variant];
+  const flat = { fontSize, lineHeight, ...StyleSheet.flatten([VARIANTS[variant], { color: theme[color] }, style]) };
+  const scaled = fixed || scale === 1 ? flat : { ...flat, fontSize: flat.fontSize * scale, lineHeight: flat.lineHeight * scale };
+  return <RNText maxFontSizeMultiplier={fixed ? 1 : 1.4 / Math.max(1, scale)} {...props} style={scaled} />;
 }

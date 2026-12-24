@@ -10,4 +10,5 @@ export interface MapCamera {
 export interface MapScene { markers: MapMarker[]; route?: LatLng[]; camera?: MapCamera; padding?: { top?: number; bottom?: number; left?: number; right?: number }; reportCenter?: boolean }
 export type MapMessage =
   | { type: 'boot' } | { type: 'ready'; blank: boolean } | { type: 'offline' } | { type: 'error'; message: string } | { type: 'dragstart' } | ({ type: 'press' } & LatLng) | ({ type: 'move' } & LatLng);
-export interface MapFrameProps { background: string; config: (PublicConfigView['map'] & { dark: boolean; center: LatLng }) | null; scene: MapScene; onMessage: (m: MapMessage) => void }
+export interface MapColors { route: string; casing: string; accent: string; onAccent: string; background: string }
+export interface MapFrameProps { background: string; config: (PublicConfigView['map'] & { dark: boolean; center: LatLng; colors: MapColors }) | null; scene: MapScene; onMessage: (m: MapMessage) => void }

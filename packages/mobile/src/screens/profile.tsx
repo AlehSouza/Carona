@@ -1,16 +1,17 @@
-import { changePasswordSchema, type CodeSentView, formatPhone, formatRating, phoneStartSchema, updateProfileSchema, type UserView } from '@carona/shared';
+import { changePasswordSchema, FONT_SCALE_LABEL, FONT_SCALES, type CodeSentView, formatPhone, formatRating, phoneStartSchema, updateProfileSchema, type UserView } from '@carona/shared';
 import { useRouter } from 'expo-router';
-import { Headset, KeyRound, LogOut, Pencil, Smartphone, Trash2 } from 'lucide-react-native';
+import { Headset, KeyRound, LogOut, Palette, Pencil, Smartphone, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { api } from '../api/client';
 import { useSession } from '../auth/session';
+import { useAppearance, useTheme } from '../theme';
 import { errorMessage, useForm } from '../lib/form';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/dialog';
 import { Avatar, Badge, RatingText } from '../ui/feedback';
-import { Field } from '../ui/field';
-import { Row, RowGroup, Screen, useGoBack } from '../ui/layout';
+import { Choice, Field, Segmented } from '../ui/field';
+import { Card, Row, RowGroup, Screen, useGoBack } from '../ui/layout';
 import { Text } from '../ui/text';
 import { toast } from '../ui/toast';
 import { CodeStep } from './auth';
@@ -37,6 +38,7 @@ export function ProfileScreen({ children, photoUrl }: { children?: ReactNode; ph
         <Row first icon={Pencil} title="Dados pessoais" detail={user.email ?? 'Adicione um e-mail'} onPress={() => router.push('/profile/edit')} />
         <Row icon={Smartphone} title="Celular" detail={user.phone ? formatPhone(user.phone) : 'Adicione para facilitar o contato na corrida'} onPress={() => router.push('/profile/phone')} />
         <Row icon={KeyRound} title={user.hasPassword ? 'Alterar senha' : 'Criar senha'} onPress={() => router.push('/profile/password')} />
+        <Row icon={Palette} title="Aparência e acessibilidade" detail="Tema, daltonismo e tamanho da fonte" onPress={() => router.push('/profile/appearance')} />
         <Row icon={Headset} title="Ajuda e segurança" detail="Fale com o suporte ou faça uma denúncia" onPress={() => router.push('/support')} />
       </RowGroup>
       <RowGroup>
@@ -104,6 +106,34 @@ export function PhoneScreen() {
   return (
     <Screen title="Celular" subtitle="A outra pessoa da corrida só vê seu número enquanto a corrida está ativa." footer={<Button label="Enviar código" onPress={form.submit} loading={form.submitting} />}>
       <Field label="Celular com DDD" placeholder="(11) 91234-5678" keyboardType="phone-pad" autoComplete="tel" autoFocus onSubmitEditing={form.submit} {...form.field('phone')} />
+    </Screen>
+  );
+}
+
+/** Vale na hora e fica salvo neste aparelho. */
+export function AppearanceScreen() {
+  const t = useTheme();
+  const { mode, colorBlind, fontScale, update } = useAppearance();
+  return (
+    <Screen title="Aparência e acessibilidade">
+      <Card>
+        <Text variant="heading">Tema</Text>
+        <Segmented options={[{ value: 'dark', label: 'Escuro' }, { value: 'light', label: 'Claro' }]} value={mode} onChange={(v) => update({ mode: v })} />
+      </Card>
+      <Card style={{ gap: 18 }}>
+        <Text variant="heading">Acessibilidade</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={{ flex: 1, gap: 2 }}><Text variant="strong">Cores para daltonismo</Text><Text variant="small" color="muted">Troca verde e vermelho por azul e laranja</Text></View>
+          <Switch accessibilityLabel="Cores para daltonismo" value={colorBlind} onValueChange={(v) => update({ colorBlind: v })} trackColor={{ true: t.primary, false: t.line }} thumbColor="#FFFFFF" {...{ activeThumbColor: '#FFFFFF' }} />
+        </View>
+        <Choice label="Tamanho da fonte" options={FONT_SCALES.map((s) => ({ value: String(s), label: FONT_SCALE_LABEL[s] }))} value={String(fontScale)} onChange={(v) => { const next = FONT_SCALES.find((s) => String(s) === v); if (next) update({ fontScale: next }); }} />
+      </Card>
+      <Card>
+        <Text variant="small" color="muted">Exemplo</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><Text variant="strong">Corrida até o centro</Text><Text variant="strong">R$ 18,50</Text></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Badge label="Finalizada" tone="success" /><Badge label="Em análise" tone="warning" /><Badge label="Cancelada" tone="danger" /></View>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: t.route }} />
+      </Card>
     </Screen>
   );
 }
