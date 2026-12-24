@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "br.com.carona.passageiro",
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#0B5560" }
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#000000" }
     },
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png" },
     "plugins": [

@@ -47,7 +47,7 @@ export function AmountRow({ label, value, strong, tone }: { label: string; value
   );
 }
 
-export const rideTone = (s: RideView['status']) => (s === 'COMPLETED' ? 'success' : s === 'CANCELLED' || s === 'NO_DRIVERS' ? 'danger' : 'primary');
+export const rideTone = (s: RideView['status']) => (s === 'COMPLETED' ? 'success' : s === 'CANCELLED' || s === 'NO_DRIVERS' ? 'danger' : 'info');
 
 export function RideHistoryScreen({ side }: { side: 'passenger' | 'driver' }) {
   const router = useRouter();

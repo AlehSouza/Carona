@@ -20,7 +20,7 @@ export default function Payments() {
   };
   return (
     <Screen title="Pagamento" footer={<Button label="Adicionar forma de pagamento" onPress={() => router.push('/payments/new')} />}>
-      {config?.paymentsSimulated && <Notice tone="primary">Pagamentos simulados: nenhum valor real é cobrado.</Notice>}
+      {config?.paymentsSimulated && <Notice tone="info">Pagamentos simulados: nenhum valor real é cobrado.</Notice>}
       {isPending ? <SkeletonList rows={3} /> : error ? <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
         : data.length === 0 ? <EmptyState icon={CreditCard} title="Nenhuma forma de pagamento" detail="Adicione Pix, cartão ou dinheiro para pedir sua primeira corrida." />
         : <RowGroup>{data.map((m, i) => <Row key={m.id} first={i === 0} icon={PAYMENT_ICON[m.type]!} title={m.label} onPress={() => setSelected(m)} right={m.isDefault ? <Badge label="Principal" tone="primary" /> : undefined} />)}</RowGroup>}

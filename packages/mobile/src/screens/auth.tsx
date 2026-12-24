@@ -32,6 +32,7 @@ export function WelcomeScreen({ headline, detail, suffix, demoEmail }: { headlin
   const wide = useIsWide();
   const { data: config } = useConfig();
   const bg = t.dark ? t.background : t.primary;
+  const line = t.dark ? t.primary : t.route;
   const actions = (
     <View style={{ backgroundColor: t.surface, padding: 24, gap: 12, borderRadius: radius.large, ...(!wide && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: Math.max(insets.bottom, 12) + 14 }) }}>
       <Button label="Criar conta" onPress={() => router.push('/register')} />
@@ -46,9 +47,9 @@ export function WelcomeScreen({ headline, detail, suffix, demoEmail }: { headlin
       <Svg style={{ position: 'absolute', inset: 0 }} width="100%" height="100%" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
         <Path d="M-20 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H430" stroke="rgba(255,255,255,0.09)" strokeWidth={26} fill="none" />
         <Path d="M90 -20 V230 Q90 270 130 270 H330 Q370 270 370 310 V820" stroke="rgba(255,255,255,0.06)" strokeWidth={16} fill="none" />
-        <Path d="M60 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H330" stroke={t.route} strokeWidth={7} strokeLinecap="round" fill="none" />
+        <Path d="M60 150 H190 Q230 150 230 190 V300 Q230 340 270 340 H330" stroke={line} strokeWidth={7} strokeLinecap="round" fill="none" />
         <Circle cx={60} cy={150} r={9} fill="#FFFFFF" />
-        <Circle cx={330} cy={340} r={13} fill={bg} stroke={t.route} strokeWidth={7} />
+        <Circle cx={330} cy={340} r={13} fill={bg} stroke={line} strokeWidth={7} />
       </Svg>
       <View style={{ flex: 1, paddingTop: insets.top + 24, justifyContent: 'space-between', ...(wide && { width: 460, alignSelf: 'center', paddingBottom: 48 }) }}>
         <View style={{ paddingHorizontal: 24 }}><Logo color="#FFFFFF" {...(suffix && { suffix })} /></View>
@@ -117,7 +118,7 @@ export function RegisterScreen({ subtitle }: { subtitle: string }) {
   );
 }
 
-export const DevCode = ({ code }: { code: string | undefined }) => (code ? <Notice tone="primary">{`Modo de demonstração: nenhuma mensagem foi enviada. Use o código ${code}.`}</Notice> : null);
+export const DevCode = ({ code }: { code: string | undefined }) => (code ? <Notice tone="info">{`Modo de demonstração: nenhuma mensagem foi enviada. Use o código ${code}.`}</Notice> : null);
 
 /** Login por celular: pede o nome só quando o número ainda não tem conta. */
 export function PhoneLoginScreen() {

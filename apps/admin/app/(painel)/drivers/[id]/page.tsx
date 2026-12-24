@@ -30,7 +30,7 @@ function Detail({ data: { user, driver, eligibleCategories } }: { data: DriverDe
     <>
       <PageHeader title={<span className="flex flex-wrap items-center gap-3">{user.name} <DriverBadge status={driver.status} />{user.isDemo && <Badge>Fictício</Badge>}</span>} detail={driver.statusReason ?? (driver.online ? 'Disponível agora' : 'Indisponível agora')}>
         {driver.status === 'APPROVED' ? <Button variant="danger" onClick={() => setRejecting({ kind: 'driver', id: user.id })}>Suspender</Button>
-          : driver.status !== 'PENDING_DOCUMENTS' && <Button loading={status.isPending} disabled={!ready} title={ready ? undefined : 'Aprove os documentos e o veículo antes'} onClick={() => status.mutate({ status: 'APPROVED' })}>{driver.status === 'SUSPENDED' ? 'Reativar motorista' : 'Aprovar motorista'}</Button>}
+          : driver.status !== 'PENDING_DOCUMENTS' && <Button variant="success" loading={status.isPending} disabled={!ready} title={ready ? undefined : 'Aprove os documentos e o veículo antes'} onClick={() => status.mutate({ status: 'APPROVED' })}>{driver.status === 'SUSPENDED' ? 'Reativar motorista' : 'Aprovar motorista'}</Button>}
       </PageHeader>
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div className="grid content-start gap-4">
@@ -56,7 +56,7 @@ function Detail({ data: { user, driver, eligibleCategories } }: { data: DriverDe
                 })}</div>
               </fieldset>
               <div className="flex gap-2">
-                <Button size="sm" loading={review.isPending} disabled={chosen.length === 0 || (vehicle.status === 'APPROVED' && picked === null)} onClick={() => review.mutate({ kind: 'vehicles', id: vehicle.id, decision: 'APPROVED', categories: chosen })}>{vehicle.status === 'APPROVED' ? 'Salvar categorias' : 'Aprovar veículo'}</Button>
+                <Button size="sm" variant={vehicle.status === 'APPROVED' ? 'primary' : 'success'} loading={review.isPending} disabled={chosen.length === 0 || (vehicle.status === 'APPROVED' && picked === null)} onClick={() => review.mutate({ kind: 'vehicles', id: vehicle.id, decision: 'APPROVED', categories: chosen })}>{vehicle.status === 'APPROVED' ? 'Salvar categorias' : 'Aprovar veículo'}</Button>
                 {vehicle.status !== 'REJECTED' && <Button size="sm" variant="danger" onClick={() => setRejecting({ kind: 'vehicle', id: vehicle.id })}>Reprovar</Button>}
               </div>
             </Card>
@@ -74,7 +74,7 @@ function Detail({ data: { user, driver, eligibleCategories } }: { data: DriverDe
             {file.mimeType === 'application/pdf' ? <iframe title={DOCUMENT_LABEL[file.type]} src={`/api/admin/documents/${file.id}/file`} className="h-[60dvh] w-full rounded-xl border" /> : <img src={`/api/admin/documents/${file.id}/file`} alt={DOCUMENT_LABEL[file.type]} className="mx-auto max-h-[60dvh] rounded-xl" />}
             <div className="flex justify-end gap-2">
               {file.status !== 'REJECTED' && <Button variant="danger" onClick={() => { setRejecting({ kind: 'document', id: file.id }); setFile(null); }}>Reprovar</Button>}
-              {file.status !== 'APPROVED' && <Button loading={review.isPending} onClick={() => review.mutate({ kind: 'documents', id: file.id, decision: 'APPROVED' })}>Aprovar</Button>}
+              {file.status !== 'APPROVED' && <Button loading={review.isPending} variant="success" onClick={() => review.mutate({ kind: 'documents', id: file.id, decision: 'APPROVED' })}>Aprovar</Button>}
             </div>
           </>
         )}

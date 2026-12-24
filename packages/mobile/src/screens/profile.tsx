@@ -1,11 +1,11 @@
-import { ACCENT_LABEL, ACCENTS, changePasswordSchema, FONT_SCALE_LABEL, FONT_SCALES, type CodeSentView, formatPhone, formatRating, phoneStartSchema, themeColors, updateProfileSchema, type UserView } from '@carona/shared';
+import { changePasswordSchema, FONT_SCALE_LABEL, FONT_SCALES, type CodeSentView, formatPhone, formatRating, phoneStartSchema, updateProfileSchema, type UserView } from '@carona/shared';
 import { useRouter } from 'expo-router';
 import { Headset, KeyRound, LogOut, Palette, Pencil, Smartphone, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { api } from '../api/client';
 import { useSession } from '../auth/session';
-import { radius, useAppearance, useTheme } from '../theme';
+import { useAppearance, useTheme } from '../theme';
 import { errorMessage, useForm } from '../lib/form';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/dialog';
@@ -113,25 +113,12 @@ export function PhoneScreen() {
 /** Vale na hora e fica salvo neste aparelho. */
 export function AppearanceScreen() {
   const t = useTheme();
-  const { mode, accent, colorBlind, fontScale, update } = useAppearance();
+  const { mode, colorBlind, fontScale, update } = useAppearance();
   return (
     <Screen title="Aparência e acessibilidade">
       <Card>
         <Text variant="heading">Tema</Text>
         <Segmented options={[{ value: 'dark', label: 'Escuro' }, { value: 'light', label: 'Claro' }]} value={mode} onChange={(v) => update({ mode: v })} />
-        <Text variant="smallStrong">Cor de destaque</Text>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8, opacity: colorBlind ? 0.4 : 1 }}>
-          {ACCENTS.map((a) => {
-            const c = themeColors({ mode, accent: a, colorBlind: false });
-            return (
-              <Pressable key={a} accessibilityRole="radio" accessibilityLabel={ACCENT_LABEL[a]} accessibilityState={{ checked: a === accent, disabled: colorBlind }} disabled={colorBlind} onPress={() => update({ accent: a })} style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 12, borderRadius: radius.medium, borderWidth: 1.5, borderColor: a === accent ? t.ink : t.line }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c.primary, borderWidth: 1, borderColor: t.line, alignItems: 'flex-end', justifyContent: 'flex-end' }}><View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: c.route, borderWidth: 2, borderColor: t.surface }} /></View>
-                <Text variant="small" numberOfLines={2} style={{ textAlign: 'center' }}>{ACCENT_LABEL[a]}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {colorBlind && <Text variant="small" color="muted">Com as cores para daltonismo ligadas, o destaque é sempre azul e laranja.</Text>}
       </Card>
       <Card style={{ gap: 18 }}>
         <Text variant="heading">Acessibilidade</Text>
@@ -144,8 +131,7 @@ export function AppearanceScreen() {
       <Card>
         <Text variant="small" color="muted">Exemplo</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><Text variant="strong">Corrida até o centro</Text><Text variant="strong">R$ 18,50</Text></View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Badge label="Finalizada" tone="success" /><Badge label="Em análise" tone="warning" /><Badge label="Cancelada" tone="danger" /></View>
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: t.route }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Badge label="Finalizada" tone="success" /><Badge label="Em análise" tone="warning" /><Badge label="Cancelada" tone="danger" /><Badge label="Em viagem" tone="info" /></View>
       </Card>
     </Screen>
   );

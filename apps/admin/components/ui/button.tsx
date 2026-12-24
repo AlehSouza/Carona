@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils';
 const variants = cva('inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold whitespace-nowrap transition active:scale-[.985] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4', {
   variants: {
     variant: {
-      primary: 'bg-primary text-on-primary hover:bg-primary/90', secondary: 'border bg-surface text-ink hover:bg-sunken', ghost: 'text-primary hover:bg-primary-soft', danger: 'bg-danger-soft text-danger hover:bg-danger-soft/70',
+      primary: 'bg-primary text-on-primary hover:bg-primary/90', secondary: 'border bg-surface text-ink hover:bg-sunken', ghost: 'text-primary hover:bg-primary-soft', 
+      danger: 'bg-danger-fill text-on-danger hover:opacity-90', success: 'bg-success-fill text-on-success hover:opacity-90', warning: 'bg-warning-fill text-on-warning hover:opacity-90', info: 'bg-info-fill text-on-info hover:opacity-90',
     },
     size: { md: 'h-10 px-4 text-sm', sm: 'h-8 rounded-lg px-3 text-sm', lg: 'h-12 px-5', icon: 'size-10' },
   },

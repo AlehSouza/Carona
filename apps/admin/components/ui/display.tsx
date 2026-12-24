@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 
-export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
-const TONES: Record<Tone, string> = { neutral: 'bg-sunken text-muted', primary: 'bg-primary-soft text-primary', success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning', danger: 'bg-danger-soft text-danger' };
+export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+const TONES: Record<Tone, string> = { neutral: 'bg-sunken text-muted', primary: 'bg-primary-soft text-primary', success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning', danger: 'bg-danger-soft text-danger', info: 'bg-info-soft text-info' };
 export const Badge = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', TONES[tone])}>{children}</span>;
 export const Card = ({ className, children }: { className?: string; children: ReactNode }) => <section className={cn('rounded-card bg-surface p-5', className)}>{children}</section>;
 export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cn('animate-pulse rounded-xl bg-line/70', className)} />;

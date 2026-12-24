@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "br.com.carona.motorista",
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#0A191D" }
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive.png", "backgroundColor": "#FF7A1A" }
     },
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png" },
     "plugins": [

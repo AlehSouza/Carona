@@ -17,8 +17,8 @@ function mapStyle(map: PublicConfigView['map'], mode: ThemeMode): string | Style
 interface Props { config: PublicConfigView; points: MapPoint[]; route?: string | null; selected?: string | null; onSelect?: (id: string) => void; className?: string }
 /** Trocar de tema recria o mapa com as ruas e a rota nas cores certas. */
 export function LiveMap(props: Props) {
-  const { mode, accent, colorBlind } = useAppearance().appearance;
-  return <ThemedMap key={`${mode}-${accent}-${colorBlind}`} mode={mode} routeColor={themeColors({ mode, accent, colorBlind }).route} {...props} />;
+  const { mode, colorBlind } = useAppearance().appearance;
+  return <ThemedMap key={`${mode}-${colorBlind}`} mode={mode} routeColor={themeColors({ mode, colorBlind }).route} {...props} />;
 }
 
 function ThemedMap({ mode, routeColor, config, points, route, selected, onSelect, className }: Props & { mode: ThemeMode; routeColor: string }) {

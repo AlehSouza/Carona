@@ -46,15 +46,15 @@ export const ErrorState = ({ message, onRetry }: { message: string; onRetry: () 
   <EmptyState icon={CloudOff} title="Não deu para carregar" detail={message} action={<Button label="Tentar de novo" kind="secondary" size="medium" onPress={onRetry} />} />
 );
 
-export function Badge({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'primary' }) {
+export function Badge({ label, tone = 'neutral' }: { label: string; tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'primary' | 'info' }) {
   const t = useTheme();
-  const c = { neutral: [t.sunken, t.muted], success: [t.successSoft, t.success], warning: [t.warningSoft, t.warning], danger: [t.dangerSoft, t.danger], primary: [t.primarySoft, t.primary] }[tone] as [string, string];
+  const c = { neutral: [t.sunken, t.muted], success: [t.successSoft, t.success], warning: [t.warningSoft, t.warning], danger: [t.dangerSoft, t.danger], primary: [t.primarySoft, t.primary], info: [t.infoSoft, t.info] }[tone] as [string, string];
   return <View style={{ alignSelf: 'flex-start', backgroundColor: c[0], borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 }}><Text variant="smallStrong" style={{ color: c[1], fontSize: 13 }}>{label}</Text></View>;
 }
 
-export function Notice({ children, tone = 'warning' }: { children: ReactNode; tone?: 'warning' | 'danger' | 'primary' }) {
+export function Notice({ children, tone = 'warning' }: { children: ReactNode; tone?: 'warning' | 'danger' | 'info' | 'info' }) {
   const t = useTheme();
-  const c = { warning: [t.warningSoft, t.warning], danger: [t.dangerSoft, t.danger], primary: [t.primarySoft, t.primary] }[tone] as [string, string];
+  const c = { warning: [t.warningSoft, t.warning], danger: [t.dangerSoft, t.danger], info: [t.infoSoft, t.info] }[tone] as [string, string];
   return <View style={{ backgroundColor: c[0], borderRadius: radius.medium, padding: 13 }}><Text variant="small" style={{ color: c[1] }}>{children}</Text></View>;
 }
 

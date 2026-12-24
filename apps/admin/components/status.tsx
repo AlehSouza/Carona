@@ -1,10 +1,10 @@
 import { DRIVER_STATUS_LABEL, type DriverStatus, PAYMENT_STATUS_LABEL, type PaymentStatus, REVIEW_STATUS_LABEL, type ReviewStatus, RIDE_STATUS_LABEL, type RideStatus, TICKET_STATUS_LABEL, type TicketStatus } from '@carona/shared';
 import { Badge, type Tone } from './ui/display';
 
-const RIDE: Record<RideStatus, Tone> = { SEARCHING: 'warning', ACCEPTED: 'primary', ARRIVED: 'primary', IN_PROGRESS: 'primary', COMPLETED: 'success', CANCELLED: 'danger', NO_DRIVERS: 'neutral' };
+const RIDE: Record<RideStatus, Tone> = { SEARCHING: 'warning', ACCEPTED: 'info', ARRIVED: 'info', IN_PROGRESS: 'info', COMPLETED: 'success', CANCELLED: 'danger', NO_DRIVERS: 'neutral' };
 const DRIVER: Record<DriverStatus, Tone> = { PENDING_DOCUMENTS: 'neutral', IN_REVIEW: 'warning', APPROVED: 'success', REJECTED: 'danger', SUSPENDED: 'danger' };
 const REVIEW: Record<ReviewStatus, Tone> = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' };
-const TICKET: Record<TicketStatus, Tone> = { OPEN: 'warning', IN_PROGRESS: 'primary', RESOLVED: 'success' };
+const TICKET: Record<TicketStatus, Tone> = { OPEN: 'warning', IN_PROGRESS: 'info', RESOLVED: 'success' };
 const PAYMENT: Record<PaymentStatus, Tone> = { PENDING: 'warning', PAID: 'success', FAILED: 'danger', REFUNDED: 'neutral' };
 export const RideBadge = ({ status }: { status: RideStatus }) => <Badge tone={RIDE[status]}>{RIDE_STATUS_LABEL[status]}</Badge>;
 export const DriverBadge = ({ status }: { status: DriverStatus }) => <Badge tone={DRIVER[status]}>{DRIVER_STATUS_LABEL[status]}</Badge>;

@@ -61,7 +61,7 @@ export default function NewPayment() {
             <View style={{ flex: 1 }}><Field label="CVV" keyboardType="number-pad" maxLength={4} secureTextEntry value={card.cvv} onChangeText={(v) => change('cvv', onlyDigits(v))} error={errors.cvv} /></View>
           </View>
         </>
-      ) : <Notice tone="primary">{type === 'PIX' ? 'A cobrança por Pix é simulada ao fim da corrida.' : 'Pague direto ao motorista quando chegar ao destino.'}</Notice>}
+      ) : <Notice tone="info">{type === 'PIX' ? 'A cobrança por Pix é simulada ao fim da corrida.' : 'Pague direto ao motorista quando chegar ao destino.'}</Notice>}
     </Screen>
   );
 }

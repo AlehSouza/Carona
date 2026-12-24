@@ -22,10 +22,10 @@ export function ToastHost() {
     const timer = setTimeout(() => useToast.setState({ current: null }), 4500);
     return () => clearTimeout(timer);
   }, [current]);
-  const { accent, colorBlind } = useAppearance();
+  const colorBlind = useAppearance((s) => s.colorBlind);
   if (!current) return null;
   // O aviso é escuro nos dois modos, então usa sempre as cores do tema escuro.
-  const tones = paletteFor({ mode: 'dark', accent, colorBlind });
+  const tones = paletteFor({ mode: 'dark', colorBlind });
   const Icon = current.tone === 'success' ? CircleCheck : CircleAlert;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, alignItems: 'center', zIndex: 50 }}>

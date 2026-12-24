@@ -8,9 +8,9 @@ export function Mark({ size = 40, color, accent }: { size?: number; color?: stri
   const t = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48" accessibilityLabel="Carona">
-      <Path d="M35 12.5A16 16 0 1 0 35 35.5" stroke={color ?? t.primary} strokeWidth={7} strokeLinecap="round" fill="none" />
-      <Circle cx={35} cy={12.5} r={1.9} fill={t.onPrimary} />
-      <Circle cx={38} cy={35} r={6.5} fill={accent ?? t.route} />
+      <Path d="M35 12.5A16 16 0 1 0 35 35.5" stroke={color ?? t.ink} strokeWidth={7} strokeLinecap="round" fill="none" />
+      <Circle cx={35} cy={12.5} r={1.9} fill={t.dark || color ? '#000000' : '#FFFFFF'} />
+      <Circle cx={38} cy={35} r={6.5} fill={accent ?? t.primary} />
     </Svg>
   );
 }

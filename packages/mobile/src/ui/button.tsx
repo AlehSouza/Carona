@@ -7,7 +7,7 @@ import { Text } from './text';
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  kind?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'warning' | 'info';
   size?: 'large' | 'medium';
   icon?: LucideIcon;
   loading?: boolean;
@@ -19,7 +19,8 @@ const tap = () => { if (Platform.OS !== 'web') void Haptics.selectionAsync(); };
 export function Button({ label, onPress, kind = 'primary', size = 'large', icon: Icon, loading, disabled, style }: ButtonProps) {
   const t = useTheme();
   const colors = {
-    primary: { bg: t.primary, fg: t.onPrimary }, secondary: { bg: t.sunken, fg: t.ink }, ghost: { bg: 'transparent', fg: t.primary }, danger: { bg: t.dangerSoft, fg: t.danger },
+    primary: { bg: t.primary, fg: t.onPrimary }, secondary: { bg: t.sunken, fg: t.ink }, ghost: { bg: 'transparent', fg: t.primary }, 
+    danger: { bg: t.dangerFill, fg: t.onDanger }, success: { bg: t.successFill, fg: t.onSuccess }, warning: { bg: t.warningFill, fg: t.onWarning }, info: { bg: t.infoFill, fg: t.onInfo },
   }[kind];
   const off = disabled || loading;
   return (

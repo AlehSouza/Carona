@@ -16,7 +16,7 @@ export default function Drivers() {
           { head: 'Nome', cell: (d) => <Link href={`/drivers/${d.user.id}`}><Person name={d.user.name} detail={d.user.email} demo={d.user.isDemo} /></Link> },
           { head: 'Veículo', cell: (d) => (d.vehicle ? <div className="whitespace-nowrap">{d.vehicle.make} {d.vehicle.model}<div className="text-muted">{formatPlate(d.vehicle.plate)}</div></div> : <span className="text-muted">Sem veículo</span>) },
           { head: 'Corridas', cell: (d) => d.rides }, { head: 'Nota', cell: (d) => formatRating(d.user.ratingAvg) }, { head: 'Cadastro', cell: (d) => <DriverBadge status={d.status} /> },
-          { head: 'Agora', cell: (d) => (d.online ? <Badge tone="primary">Disponível</Badge> : <span className="text-muted">Indisponível</span>) },
+          { head: 'Agora', cell: (d) => (d.online ? <Badge tone="success">Disponível</Badge> : <span className="text-muted">Indisponível</span>) },
         ]}
       />
     </>
