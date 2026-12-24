@@ -28,12 +28,14 @@ export function VehicleArt({ type, color, width = 72 }: { type: VehicleType; col
   }
   return (
     <Svg width={width} height={width * 0.42} viewBox="0 0 120 50" accessibilityElementsHidden>
-      <Ellipse cx={60} cy={46} rx={54} ry={3} fill="#000000" opacity={0.22} />
-      <Path d="M5 33c0-6 3-9 10-10l15-3C38 11 45 7 58 7h12c10 0 17 5 25 13 11 1 19 4 20 11v6c0 2-1 3-3 3H9c-3 0-4-2-4-4z" fill={body} />
-      <Path d="M35 20c6-6 12-9 20-9h3v10H34zM62 11h8c7 0 12 3 18 9l1 1H62z" fill="#26282C" />
-      <Path d="M5 32h110" stroke="#000000" strokeWidth={1.2} opacity={0.16} />
-      <Path d="M107 25c4 1 7 3 8 6l-7-1z" fill="#FFE2A8" /><Path d="M6 27l6-2v4l-7 2z" fill="#E0493F" />
-      {wheel(30, 38, 8.5)}{wheel(91, 38, 8.5)}
+      <Ellipse cx={60} cy={46} rx={55} ry={2.6} fill="#000000" opacity={0.25} />
+      <Path d="M4 36c-1-8 1-13 6-15l11-3C29 9 38 5 53 5h9c13 0 22 5 32 13 11 1 19 4 21 10 1 3 1 6 0 9-1 2-2 3-4 3H9c-3 0-4-1-5-4z" fill={body} />
+      <Path d="M4 33c36 3 76 3 112 0-0 5-1 7-5 7H9c-3 0-4-2-5-7z" fill="#000000" opacity={0.18} />
+      <Path d="M27 19c7-7 14-10 25-10h1v11H28c-2 0-2 0-1-1zM57 9h5c10 0 18 4 26 10 1 1 0 1-1 1H57z" fill="#1E2024" />
+      <Path d="M33 19c5-5 10-7 16-8l-7 9h-8zM62 11c5 0 10 1 14 4l-5 5h-9z" fill="#FFFFFF" opacity={0.14} />
+      <Path d="M55 22v15M44 25h6M66 25h6" stroke="#000000" strokeWidth={1.2} strokeLinecap="round" opacity={0.28} />
+      <Path d="M103 24c5 1 9 2 11 5l-8 0c-2-1-3-3-3-5z" fill="#FFF0C9" /><Path d="M5 25c1-2 3-3 6-3v4l-7 2z" fill="#E0493F" />
+      {wheel(28, 37, 9.5)}{wheel(91, 37, 9.5)}
     </Svg>
   );
 }
